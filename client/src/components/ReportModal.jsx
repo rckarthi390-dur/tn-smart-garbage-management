@@ -1,0 +1,533 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  MapPin,
+  X,
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  Video,
+  ShieldAlert,
+  Sparkles,
+} from 'lucide-react';
+import { apiFetch, getGuestToken } from '../api';
+
+const CATEGORIES = [
+  { id: 'Overflowing Bin', icon: '🗑️', desc: 'Full municipal bin spilling over' },
+  { id: 'Road Dumping', icon: '🚧', desc: 'Illegal roadside garbage pile' },
+  { id: 'Dead Animal', icon: '⚠️', desc: 'Urgent animal carcass removal' },
+  { id: 'Plastic Waste', icon: '🧴', desc: 'Single-use plastics / drain clog' },
+];
+
+const VIVA_GPS_PRESETS = [
+  { label: 'Dindigul Bus Stand (Central SI)', lat: 10.3638, lng: 77.9702 },
+  { label: '15m Duplicate Test (Near TN-DGL-001)', lat: 10.36525, lng: 77.97184 },
+  { label: 'Nagal Nagar (Dindigul North SI)', lat: 10.3845, lng: 77.9742 },
+  { label: 'Chinnalapatti Bazaar (EO)', lat: 10.2742, lng: 77.9261 },
+  { label: 'Thadikombu Shandy (EO)', lat: 10.4192, lng: 77.9445 },
+  { label: 'Madurai Periyar (Madurai SI)', lat: 9.9195, lng: 78.1152 },
+  { label: 'Chennai Royapuram (Zone 5 SI)', lat: 13.1021, lng: 80.2875 },
+];
+
+export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [captureSource, setCaptureSource] = useState('');
+  const [coords, setCoords] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState('idle');
+  const [gpsError, setGpsError] = useState('');
+  const [geoInfo, setGeoInfo] = useState(null);
+  const [detectingZone, setDetectingZone] = useState(false);
+
+  const [category, setCategory] = useState('Overflowing Bin');
+  const [description, setDescription] = useState('');
+  const [reporterName, setReporterName] = useState(user?.name || '');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitResult, setSubmitResult] = useState(null);
+  const [error, setError] = useState('');
+
+  const [webcamOpen, setWebcamOpen] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopWebcam();
+    }
+  }, [isOpen]);
+
+  function stopWebcam() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setWebcamOpen(false);
+  }
+
+  async function openWebcam() {
+    setError('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setWebcamOpen(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      }, 60);
+    } catch {
+      setError('Webcam not accessible on this device. Please use "Open Mobile Camera" button.');
+    }
+  }
+
+  function snapFromWebcam() {
+    const video = videoRef.current;
+    if (!video) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 800;
+    canvas.height = video.videoHeight || 600;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `live-capture-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        setPhotoFile(file);
+        setPhotoPreview(URL.createObjectURL(file));
+        setCaptureSource('Live Camera Snap');
+        stopWebcam();
+        captureLiveGps();
+      },
+      'image/jpeg',
+      0.88
+    );
+  }
+
+  function handleFileCapture(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+
+    const ageMs = Date.now() - file.lastModified;
+    const isOldGallery = ageMs > 15 * 60 * 1000;
+    setCaptureSource(isOldGallery ? 'File Selected (Old Gallery Photo Warning)' : 'Camera Capture (Fresh)');
+
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    captureLiveGps();
+  }
+
+  function captureLiveGps() {
+    if (!navigator.geolocation) {
+      setGpsStatus('error');
+      setGpsError('Geolocation is not supported by this browser. Use a Viva Demo GPS preset below.');
+      return;
+    }
+    setGpsStatus('locating');
+    setGpsError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setCoords({ lat, lng, accuracy: Math.round(pos.coords.accuracy || 10), mode: 'device-gps' });
+        setGpsStatus('locked');
+        runZoneDetection(lat, lng);
+      },
+      (err) => {
+        setGpsStatus('error');
+        setGpsError(
+          `${err.message}. Select a Tamil Nadu Viva Demo GPS point below to test geo-fencing.`
+        );
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  }
+
+  function applyVivaPreset(preset) {
+    setError('');
+    setGpsError('');
+    setCoords({ lat: preset.lat, lng: preset.lng, accuracy: 5, mode: 'viva-demo-gps' });
+    setGpsStatus('locked');
+    runZoneDetection(preset.lat, preset.lng);
+  }
+
+  async function runZoneDetection(lat, lng) {
+    setDetectingZone(true);
+    try {
+      const info = await apiFetch('/api/geo/detect', {
+        method: 'POST',
+        body: JSON.stringify({ lat, lng }),
+      });
+      setGeoInfo(info);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDetectingZone(false);
+    }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!photoFile) {
+      setError('Please capture a live photo of the garbage spot first.');
+      return;
+    }
+    if (!coords) {
+      setError('Live GPS coordinates are required.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('beforePhoto', photoFile);
+      formData.append('lat', String(coords.lat));
+      formData.append('lng', String(coords.lng));
+      formData.append('category', category);
+      formData.append('description', description);
+      formData.append('reportedByName', reporterName || user?.name || 'Public Citizen');
+      formData.append('guestToken', getGuestToken());
+
+      const res = await apiFetch('/api/reports', {
+        method: 'POST',
+        body: formData,
+      });
+
+      setSubmitResult(res);
+      if (onSubmitted) onSubmitted(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function resetAndClose() {
+    setPhotoFile(null);
+    setPhotoPreview('');
+    setCoords(null);
+    setGeoInfo(null);
+    setSubmitResult(null);
+    setError('');
+    setDescription('');
+    setGpsStatus('idle');
+    stopWebcam();
+    onClose();
+  }
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[94vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Camera className="w-5 h-5 text-teal-600" />
+              Report Garbage (Live Photo + GPS)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Auto-routed to your Tamil Nadu EO / Sanitary Inspector via Geo-Fencing
+            </p>
+          </div>
+          <button onClick={resetAndClose} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {submitResult ? (
+          <div className="p-6 text-center space-y-4">
+            <div
+              className={`w-14 h-14 mx-auto rounded-full flex items-center justify-center ${
+                submitResult.duplicate ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'
+              }`}
+            >
+              {submitResult.duplicate ? (
+                <AlertTriangle className="w-7 h-7" />
+              ) : (
+                <CheckCircle2 className="w-7 h-7" />
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                {submitResult.duplicate
+                  ? 'Duplicate Report Merged & Upvoted!'
+                  : 'Complaint Auto-Routed Successfully!'}
+              </h3>
+              <p className="text-sm text-slate-600 mt-1">{submitResult.message}</p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs space-y-1.5">
+              <div>
+                <span className="font-semibold">Ticket Code:</span>{' '}
+                <span className="font-mono font-bold text-teal-700">
+                  {submitResult.report.ticketCode}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold">District &amp; Zone:</span>{' '}
+                {submitResult.report.district} • {submitResult.report.zoneName}
+              </div>
+              <div>
+                <span className="font-semibold">Assigned Officer:</span>{' '}
+                {submitResult.report.assignedOfficerName || 'Zone Officer'}
+              </div>
+              <div>
+                <span className="font-semibold">Priority Upvotes:</span>{' '}
+                {submitResult.report.upvotes} citizen report(s)
+              </div>
+            </div>
+
+            <button
+              onClick={resetAndClose}
+              className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm"
+            >
+              Done &amp; View on Map
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            {error && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {error}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold uppercase tracking-wide text-slate-700">
+                1. Capture Live Garbage Photo
+              </label>
+
+              {!webcamOpen ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label className="cursor-pointer flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+                    <Camera className="w-4 h-4" />
+                    <span>Open Mobile Camera</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleFileCapture}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={openWebcam}
+                    className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold border border-slate-200 transition"
+                  >
+                    <Video className="w-4 h-4 text-teal-700" />
+                    Live Webcam Snap
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-xl overflow-hidden border border-slate-300 bg-black space-y-2 p-2">
+                  <video ref={videoRef} autoPlay playsInline className="w-full h-52 object-cover rounded-lg" />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={snapFromWebcam}
+                      className="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                    >
+                      Snap Photo &amp; Lock GPS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopWebcam}
+                      className="px-4 py-2 rounded-lg bg-slate-700 text-white text-xs font-semibold"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {photoPreview && (
+                <div className="relative rounded-xl overflow-hidden border border-slate-200">
+                  <img src={photoPreview} alt="Captured garbage" className="w-full h-44 object-cover" />
+                  <span
+                    className={`absolute bottom-2 left-2 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur ${
+                      captureSource.includes('Warning')
+                        ? 'bg-amber-900/80 text-amber-100'
+                        : 'bg-emerald-900/80 text-emerald-100'
+                    }`}
+                  >
+                    {captureSource}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-700 flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-teal-600" />
+                  2. Real-Time GPS &amp; Zone Auto-Routing
+                </span>
+                <button
+                  type="button"
+                  onClick={captureLiveGps}
+                  className="text-xs font-semibold text-teal-700 hover:underline"
+                >
+                  {gpsStatus === 'locating' ? 'Locking GPS...' : 'Refresh Device GPS'}
+                </button>
+              </div>
+
+              {gpsStatus === 'locating' && (
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
+                  Acquiring live device coordinates...
+                </div>
+              )}
+
+              {gpsError && (
+                <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                  {gpsError}
+                </div>
+              )}
+
+              {coords && (
+                <div className="text-xs font-mono text-slate-700 bg-white px-3 py-2 rounded-lg border border-slate-200 flex items-center justify-between">
+                  <span>
+                    {coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E
+                  </span>
+                  <span className="text-[11px] px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-sans font-semibold">
+                    {coords.mode === 'device-gps' ? 'Live Device GPS' : 'Viva Demo Pin'}
+                  </span>
+                </div>
+              )}
+
+              {detectingZone && (
+                <div className="flex items-center gap-2 text-xs text-teal-700">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Running Nominatim Reverse Geocoding + Turf.js Point-in-Polygon...
+                </div>
+              )}
+
+              {geoInfo && (
+                <div className="space-y-2">
+                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                    <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Auto-Detected: {geoInfo.district} District • {geoInfo.zoneName}
+                    </div>
+                    <div className="text-emerald-800">
+                      Area: {geoInfo.areaName} ({geoInfo.routingMethod})
+                    </div>
+                    {geoInfo.assignedOfficer && (
+                      <div className="text-emerald-900 font-medium">
+                        Auto-Routes To: {geoInfo.assignedOfficer.name}
+                      </div>
+                    )}
+                  </div>
+
+                  {geoInfo.nearbyDuplicate && (
+                    <div className="p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-start gap-2">
+                      <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Duplicate Detected ({geoInfo.nearbyDuplicate.distanceMeters}m away):</strong>{' '}
+                        Active ticket <span className="font-mono font-bold">{geoInfo.nearbyDuplicate.ticketCode}</span>{' '}
+                        already exists here. Submitting will upvote &amp; merge into that ticket instead of creating a duplicate!
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-1">
+                <div className="text-[11px] font-semibold text-slate-500 mb-1.5">
+                  Viva Demo GPS Presets (Test Tamil Nadu Geo-Fencing Indoors):
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {VIVA_GPS_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyVivaPreset(p)}
+                      className="px-2 py-1 rounded-md text-[11px] font-medium bg-white hover:bg-teal-50 border border-slate-200 text-slate-700 hover:border-teal-300 transition"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold uppercase tracking-wide text-slate-700">
+                3. Select Waste Category
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCategory(c.id)}
+                    className={`p-2.5 rounded-xl border text-left transition ${
+                      category === c.id
+                        ? 'border-teal-600 bg-teal-50 ring-1 ring-teal-600'
+                        : 'border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="font-semibold text-xs text-slate-900">
+                      {c.icon} {c.id}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{c.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {!user && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Your Name (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={reporterName}
+                    onChange={(e) => setReporterName(e.target.value)}
+                    placeholder="Public Citizen"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              )}
+              <div className={!user ? '' : 'sm:col-span-2'}>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Landmark / Description (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g., Opposite Govt Hospital gate, near street light"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || !photoFile || !coords}
+              className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {submitting
+                ? 'Routing via Geo-Fence...'
+                : geoInfo?.nearbyDuplicate
+                ? 'Merge & Upvote Existing Report'
+                : 'Submit & Auto-Route Report'}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

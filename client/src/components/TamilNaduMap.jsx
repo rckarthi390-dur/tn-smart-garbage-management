@@ -1,0 +1,257 @@
+import React, { useEffect, useRef } from 'react';
+import L from 'leaflet';
+
+const STATUS_COLORS = {
+  Pending: '#ef4444',
+  Assigned: '#eab308',
+  Resolved: '#10b981',
+};
+
+function createPinIcon(status, upvotes = 1) {
+  const color = STATUS_COLORS[status] || '#ef4444';
+  const showPulse = status === 'Pending';
+  const badge =
+    upvotes > 1
+      ? `<span style="position:absolute;top:-5px;right:-6px;background:#0f172a;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px;border:1.5px solid #fff;">${upvotes}</span>`
+      : '';
+
+  const html = `
+    <div style="position:relative;width:30px;height:38px;display:flex;align-items:center;justify-content:center;">
+      ${
+        showPulse
+          ? `<div class="pin-pulse" style="position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:${color};opacity:0.35;"></div>`
+          : ''
+      }
+      <svg width="28" height="36" viewBox="0 0 28 36" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,0.35));">
+        <path d="M14 0C6.268 0 0 6.268 0 14C0 24.5 14 36 14 36C14 36 28 24.5 28 14C28 6.268 21.732 0 14 0Z" fill="${color}"/>
+        <circle cx="14" cy="13.5" r="5.5" fill="white"/>
+      </svg>
+      ${badge}
+    </div>
+  `;
+
+  return L.divIcon({
+    className: 'custom-pin-icon',
+    html,
+    iconSize: [30, 38],
+    iconAnchor: [15, 36],
+    popupAnchor: [0, -34],
+  });
+}
+
+function createBinPlacementIcon(rank) {
+  const html = `
+    <div style="width:28px;height:28px;border-radius:8px;background:#0284c7;color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;box-shadow:0 3px 6px rgba(0,0,0,0.3);">
+      B${rank}
+    </div>
+  `;
+  return L.divIcon({
+    className: 'custom-pin-icon',
+    html,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+}
+
+export default function TamilNaduMap({
+  reports = [],
+  zonesGeoJson = null,
+  hotspots = [],
+  binPlacements = [],
+  showHotspots = false,
+  showBins = false,
+  showZones = true,
+  center = { lat: 11.1271, lng: 78.6569, zoom: 7 },
+  selectedDistrict = 'All',
+  onSelectReport,
+  heightClass = 'h-[440px] sm:h-[520px]',
+}) {
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const layersRef = useRef({
+    zones: null,
+    markers: null,
+    hotspots: null,
+    bins: null,
+  });
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: [11.1271, 78.6569],
+      zoom: 7,
+      zoomControl: true,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    layersRef.current.zones = L.layerGroup().addTo(map);
+    layersRef.current.hotspots = L.layerGroup().addTo(map);
+    layersRef.current.bins = L.layerGroup().addTo(map);
+    layersRef.current.markers = L.layerGroup().addTo(map);
+
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !center) return;
+    map.flyTo([center.lat, center.lng], center.zoom || 7, { duration: 0.9 });
+  }, [center.lat, center.lng, center.zoom, selectedDistrict]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const zoneLayerGroup = layersRef.current.zones;
+    if (!map || !zoneLayerGroup) return;
+
+    zoneLayerGroup.clearLayers();
+    if (!showZones || !zonesGeoJson || !zonesGeoJson.features?.length) return;
+
+    const geoLayer = L.geoJSON(zonesGeoJson, {
+      style: (feature) => ({
+        color: feature.properties.color || '#0ea5e9',
+        weight: 2,
+        opacity: 0.85,
+        fillColor: feature.properties.color || '#0ea5e9',
+        fillOpacity: 0.12,
+        dashArray: '5, 4',
+      }),
+      onEachFeature: (feature, layer) => {
+        const p = feature.properties;
+        layer.bindTooltip(
+          `<div style="font-size:12px;">
+            <strong>${p.name}</strong><br/>
+            <span style="color:#475569;">${p.localBodyType} • ${p.officerTitle}</span><br/>
+            <span style="color:#64748b;font-size:11px;">${p.wardRange}</span>
+          </div>`,
+          { sticky: true }
+        );
+      },
+    });
+
+    geoLayer.addTo(zoneLayerGroup);
+  }, [zonesGeoJson, showZones]);
+
+  useEffect(() => {
+    const hotspotGroup = layersRef.current.hotspots;
+    if (!hotspotGroup) return;
+    hotspotGroup.clearLayers();
+    if (!showHotspots || !hotspots?.length) return;
+
+    hotspots.forEach((h) => {
+      const circleColor =
+        h.severity === 'High' ? '#dc2626' : h.severity === 'Medium' ? '#f59e0b' : '#10b981';
+      const circle = L.circle([h.centerLat, h.centerLng], {
+        radius: h.radiusMeters || 1200,
+        color: circleColor,
+        weight: 2,
+        fillColor: circleColor,
+        fillOpacity: 0.18,
+      });
+      circle.bindTooltip(
+        `<div style="font-size:12px;">
+          <strong>DBSCAN Hotspot #${h.clusterId} (${h.severity})</strong><br/>
+          ${h.zoneName || h.district}<br/>
+          Reports in cluster: <b>${h.reportCount}</b> (${h.unresolvedCount} active)
+        </div>`
+      );
+      circle.addTo(hotspotGroup);
+    });
+  }, [hotspots, showHotspots]);
+
+  useEffect(() => {
+    const binsGroup = layersRef.current.bins;
+    if (!binsGroup) return;
+    binsGroup.clearLayers();
+    if (!showBins || !binPlacements?.length) return;
+
+    binPlacements.forEach((b) => {
+      L.circle([b.lat, b.lng], {
+        radius: b.coverageRadiusMeters || 800,
+        color: '#0284c7',
+        weight: 1.5,
+        dashArray: '4, 4',
+        fillColor: '#0284c7',
+        fillOpacity: 0.08,
+      }).addTo(binsGroup);
+
+      const m = L.marker([b.lat, b.lng], {
+        icon: createBinPlacementIcon(b.binRank),
+      });
+      m.bindTooltip(
+        `<div style="font-size:12px;">
+          <strong>MCLP Recommended Smart Bin #${b.binRank}</strong><br/>
+          ${b.zoneName || b.district}<br/>
+          Covers <b>${b.coveredReports}</b> active spot(s) (Demand weight: ${b.demandWeight})
+        </div>`
+      );
+      m.addTo(binsGroup);
+    });
+  }, [binPlacements, showBins]);
+
+  useEffect(() => {
+    const markerGroup = layersRef.current.markers;
+    if (!markerGroup) return;
+    markerGroup.clearLayers();
+
+    reports.forEach((r) => {
+      const marker = L.marker([r.lat, r.lng], {
+        icon: createPinIcon(r.status, r.upvotes),
+      });
+
+      marker.on('click', () => {
+        if (onSelectReport) onSelectReport(r);
+      });
+
+      marker.bindTooltip(
+        `<div style="font-size:12px;min-width:160px;">
+          <div style="font-weight:700;color:#0f172a;">${r.ticketCode}</div>
+          <div style="color:#334155;">${r.category} • <b>${r.status}</b></div>
+          <div style="color:#64748b;font-size:11px;">${r.areaName || r.district}</div>
+          <div style="color:#0f766e;font-size:11px;margin-top:2px;">Click pin to inspect</div>
+        </div>`,
+        { direction: 'top', offset: [0, -28] }
+      );
+
+      marker.addTo(markerGroup);
+    });
+  }, [reports, onSelectReport]);
+
+  return (
+    <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+      <div ref={containerRef} className={`w-full ${heightClass}`} />
+
+      <div className="bg-white/95 backdrop-blur px-3.5 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <span className="w-3 h-3 rounded-full bg-red-500 inline-block" /> Pending
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <span className="w-3 h-3 rounded-full bg-yellow-500 inline-block" /> Assigned / In-Progress
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" /> Resolved (Photo Proof)
+          </span>
+          {showBins && (
+            <span className="inline-flex items-center gap-1.5 font-medium text-sky-700">
+              <span className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">B1</span> MCLP Optimal Bin
+            </span>
+          )}
+        </div>
+        <span className="text-[11px] text-slate-500">
+          {reports.length} pin{reports.length === 1 ? '' : 's'} shown
+          {showHotspots ? ` • ${hotspots.length} DBSCAN hotspots` : ''}
+        </span>
+      </div>
+    </div>
+  );
+}

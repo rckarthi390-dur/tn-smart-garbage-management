@@ -1,0 +1,76 @@
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+const fs = require('fs');
+
+const dataDir = path.join(__dirname, '..', 'data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = path.join(dataDir, 'tn_garbage.db');
+const db = new DatabaseSync(dbPath);
+
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA foreign_keys = ON;');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    demoKey TEXT UNIQUE,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    passwordHash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('STATE_ADMIN', 'DISTRICT_ADMIN', 'ZONE_OFFICER', 'WORKER', 'CITIZEN')),
+    officerSubRole TEXT,
+    district TEXT,
+    zoneId TEXT,
+    zoneName TEXT,
+    phone TEXT,
+    createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketCode TEXT UNIQUE NOT NULL,
+    category TEXT NOT NULL,
+    severityScore INTEGER NOT NULL DEFAULT 50,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending', 'Assigned', 'Resolved')),
+    lat REAL NOT NULL,
+    lng REAL NOT NULL,
+    address TEXT,
+    areaName TEXT,
+    district TEXT NOT NULL,
+    zoneId TEXT,
+    zoneName TEXT,
+    localBodyType TEXT,
+    routingMethod TEXT DEFAULT 'polygon-geofence',
+    distanceToZoneHqMeters REAL,
+    beforePhotoUrl TEXT NOT NULL,
+    afterPhotoUrl TEXT,
+    reportedByUserId INTEGER,
+    reportedByName TEXT,
+    guestToken TEXT,
+    assignedOfficerId INTEGER,
+    assignedWorkerId INTEGER,
+    assignedAt TEXT,
+    resolvedAt TEXT,
+    resolvedLat REAL,
+    resolvedLng REAL,
+    resolvedDistanceMeters REAL,
+    workerNotes TEXT,
+    upvotes INTEGER NOT NULL DEFAULT 1,
+    upvotedByTokens TEXT DEFAULT '[]',
+    createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (reportedByUserId) REFERENCES users(id),
+    FOREIGN KEY (assignedOfficerId) REFERENCES users(id),
+    FOREIGN KEY (assignedWorkerId) REFERENCES users(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
+  CREATE INDEX IF NOT EXISTS idx_reports_district ON reports(district);
+  CREATE INDEX IF NOT EXISTS idx_reports_zone ON reports(zoneId);
+  CREATE INDEX IF NOT EXISTS idx_reports_coords ON reports(lat, lng);
+`);
+
+module.exports = db;

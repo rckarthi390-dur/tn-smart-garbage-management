@@ -1,0 +1,283 @@
+import React, { useState } from 'react';
+import {
+  X,
+  MapPin,
+  Navigation,
+  ThumbsUp,
+  UserCheck,
+  CheckCircle2,
+  Clock,
+  Shield,
+  Sparkles,
+} from 'lucide-react';
+import { apiFetch } from '../api';
+
+const STATUS_BADGE = {
+  Pending: 'bg-red-100 text-red-800 border-red-200',
+  Assigned: 'bg-amber-100 text-amber-800 border-amber-200',
+  Resolved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+};
+
+export default function TicketModal({
+  report,
+  user,
+  workers = [],
+  onClose,
+  onUpdated,
+  onOpenResolve,
+}) {
+  const [selectedWorkerId, setSelectedWorkerId] = useState(report?.assignedWorkerId || '');
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+
+  if (!report) return null;
+
+  const canAssign =
+    user &&
+    ['ZONE_OFFICER', 'DISTRICT_ADMIN', 'STATE_ADMIN'].includes(user.role) &&
+    report.status !== 'Resolved';
+
+  const canResolve =
+    user &&
+    ['WORKER', 'ZONE_OFFICER', 'STATE_ADMIN'].includes(user.role) &&
+    report.status !== 'Resolved';
+
+  async function handleAssign() {
+    if (!selectedWorkerId) return;
+    setBusy(true);
+    setFeedback('');
+    try {
+      const res = await apiFetch(`/api/reports/${report.id}/assign`, {
+        method: 'PATCH',
+        body: JSON.stringify({ workerId: Number(selectedWorkerId) }),
+      });
+      setFeedback(res.message);
+      if (onUpdated) onUpdated(res.report);
+    } catch (err) {
+      setFeedback(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUpvote() {
+    setBusy(true);
+    try {
+      const res = await apiFetch(`/api/reports/${report.id}/upvote`, { method: 'POST' });
+      if (onUpdated) onUpdated(res.report);
+    } catch (err) {
+      setFeedback(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${report.lat},${report.lng}`;
+  const osmUrl = `https://www.openstreetmap.org/directions?to=${report.lat},${report.lng}`;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono font-bold text-sm text-slate-900">
+                {report.ticketCode}
+              </span>
+              <span
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[report.status]}`}
+              >
+                {report.status}
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+                {report.category}
+              </span>
+              {report.severityScore != null && (
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
+                  Priority {report.severityScore}/100
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              {report.zoneName} • {report.district} District
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-full hover:bg-slate-100 text-slate-500"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          <div className={`grid gap-3 ${report.afterPhotoUrl ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+            <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+              <div className="px-3 py-1.5 bg-red-50 border-b border-red-100 text-xs font-semibold text-red-800">
+                Before Cleaning (Citizen Capture)
+              </div>
+              <img
+                src={report.beforePhotoUrl}
+                alt="Garbage report before cleaning"
+                className="w-full h-52 object-cover"
+              />
+            </div>
+
+            {report.afterPhotoUrl && (
+              <div className="rounded-xl overflow-hidden border border-emerald-200 bg-emerald-50/40">
+                <div className="px-3 py-1.5 bg-emerald-50 border-b border-emerald-100 text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  After Cleaning (GPS Verified Proof)
+                </div>
+                <img
+                  src={report.afterPhotoUrl}
+                  alt="Area after cleaning"
+                  className="w-full h-52 object-cover"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-teal-600" />
+                Location &amp; Geo-Fence Details
+              </div>
+              <p className="text-slate-600 leading-relaxed">{report.address || report.areaName}</p>
+              <p className="font-mono text-[11px] text-slate-500">
+                GPS: {Number(report.lat).toFixed(5)}° N, {Number(report.lng).toFixed(5)}° E
+              </p>
+              <p className="text-slate-600">
+                Routing: <span className="font-semibold text-teal-700">{report.routingMethod}</span>
+                {report.distanceToZoneHqMeters != null &&
+                  ` (${report.distanceToZoneHqMeters}m from Zone HQ)`}
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                <Shield className="w-4 h-4 text-indigo-600" />
+                Administrative Ownership
+              </div>
+              <p className="text-slate-600">
+                Local Body: <span className="font-medium text-slate-900">{report.localBodyType}</span>
+              </p>
+              <p className="text-slate-600">
+                Responsible Officer:{' '}
+                <span className="font-medium text-slate-900">
+                  {report.assignedOfficerName || 'Auto-Routed Officer'}
+                </span>
+              </p>
+              <p className="text-slate-600">
+                Assigned Worker:{' '}
+                <span className="font-medium text-slate-900">
+                  {report.assignedWorkerName || 'Pending Assignment'}
+                </span>
+              </p>
+              <p className="text-slate-500 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" />
+                Reported: {new Date(report.createdAt).toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          {report.description && (
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700">
+              <span className="font-semibold text-slate-900">Citizen Note: </span>
+              {report.description}
+            </div>
+          )}
+
+          {report.workerNotes && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900">
+              <span className="font-semibold">Sanitation Worker Note: </span>
+              {report.workerNotes}
+              {report.resolvedDistanceMeters != null && (
+                <span className="block text-xs text-emerald-700 mt-1">
+                  GPS Verification Distance from Spot: {report.resolvedDistanceMeters} meters
+                </span>
+              )}
+            </div>
+          )}
+
+          {feedback && (
+            <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-xs font-medium">
+              {feedback}
+            </div>
+          )}
+
+          {canAssign && (
+            <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-2.5">
+              <div className="text-xs font-bold text-sky-900 uppercase tracking-wide flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4" />
+                Assign Task to Zone Sanitation Worker
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <select
+                  value={selectedWorkerId}
+                  onChange={(e) => setSelectedWorkerId(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
+                >
+                  <option value="">-- Select Sanitation Worker in Zone --</option>
+                  {workers.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.activeTasks || 0} active)
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleAssign}
+                  disabled={!selectedWorkerId || busy}
+                  className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-sm font-semibold"
+                >
+                  {busy ? 'Assigning...' : report.assignedWorkerId ? 'Re-Assign' : 'Assign Worker'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={gmapsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+              >
+                <Navigation className="w-3.5 h-3.5" />
+                Google Maps
+              </a>
+              <a
+                href={osmUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
+              >
+                OSM Directions
+              </a>
+              <button
+                onClick={handleUpvote}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
+              >
+                <ThumbsUp className="w-3.5 h-3.5 text-teal-600" />
+                Upvote ({report.upvotes || 1})
+              </button>
+            </div>
+
+            {canResolve && onOpenResolve && (
+              <button
+                onClick={() => onOpenResolve(report)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Upload After-Cleaning Proof
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

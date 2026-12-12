@@ -1,0 +1,635 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  Filter,
+  Flame,
+  Layers,
+  MapPin,
+  RefreshCw,
+  ShieldAlert,
+  Target,
+  TrendingUp,
+  UserCheck,
+} from 'lucide-react';
+import { apiFetch } from '../api';
+import TamilNaduMap from './TamilNaduMap';
+import TicketModal from './TicketModal';
+import ResolveModal from './ResolveModal';
+
+const STATUS_BADGE = {
+  Pending: 'bg-red-100 text-red-800 border-red-200',
+  Assigned: 'bg-amber-100 text-amber-800 border-amber-200',
+  Resolved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+};
+
+export default function OfficerDashboard({ user }) {
+  const isStateAdmin = user.role === 'STATE_ADMIN';
+  const isDistrictAdmin = user.role === 'DISTRICT_ADMIN';
+  const isZoneOfficer = user.role === 'ZONE_OFFICER';
+
+  const [districts, setDistricts] = useState([]);
+  const [selectedDistrict, setSelectedDistrict] = useState(
+    isStateAdmin ? 'All' : user.district || 'Dindigul'
+  );
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [activeTab, setActiveTab] = useState('map');
+  const [showZones, setShowZones] = useState(true);
+  const [showHotspots, setShowHotspots] = useState(isStateAdmin);
+  const [showBins, setShowBins] = useState(false);
+
+  const [reports, setReports] = useState([]);
+  const [zonesGeoJson, setZonesGeoJson] = useState(null);
+  const [workers, setWorkers] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState('');
+
+  const [selectedReport, setSelectedReport] = useState(null);
+  const [resolveTarget, setResolveTarget] = useState(null);
+  const [inlineAssignWorker, setInlineAssignWorker] = useState({});
+
+  async function loadAll() {
+    setLoading(true);
+    try {
+      const distQuery = selectedDistrict !== 'All' ? `&district=${encodeURIComponent(selectedDistrict)}` : '';
+      const statusQuery = statusFilter !== 'All' ? `&status=${encodeURIComponent(statusFilter)}` : '';
+
+      const [distRes, zoneRes, repRes, wrkRes, anaRes] = await Promise.all([
+        apiFetch('/api/geo/districts'),
+        apiFetch(`/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}`),
+        apiFetch(`/api/reports?x=1${distQuery}${statusQuery}`),
+        apiFetch('/api/reports/workers'),
+        apiFetch(`/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}`),
+      ]);
+
+      setDistricts(distRes.districts || []);
+      setZonesGeoJson(zoneRes);
+      setReports(repRes.reports || []);
+      setWorkers(wrkRes.workers || []);
+      setAnalytics(anaRes);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadAll();
+  }, [selectedDistrict, statusFilter, user.id]);
+
+  const mapCenter = useMemo(() => {
+    if (isZoneOfficer && zonesGeoJson?.features?.length) {
+      const myZone = zonesGeoJson.features.find((f) => f.properties.zoneId === user.zoneId);
+      if (myZone?.properties?.hq) {
+        return { lat: myZone.properties.hq.lat, lng: myZone.properties.hq.lng, zoom: 13 };
+      }
+    }
+    if (selectedDistrict !== 'All') {
+      const d = districts.find((item) => item.name === selectedDistrict);
+      if (d) return { lat: d.center.lat, lng: d.center.lng, zoom: d.zoom || 12 };
+    }
+    return { lat: 11.1271, lng: 78.6569, zoom: 7 };
+  }, [selectedDistrict, districts, isZoneOfficer, zonesGeoJson, user.zoneId]);
+
+  async function handleQuickAssign(reportId) {
+    const workerId = inlineAssignWorker[reportId];
+    if (!workerId) return;
+    try {
+      const res = await apiFetch(`/api/reports/${reportId}/assign`, {
+        method: 'PATCH',
+        body: JSON.stringify({ workerId: Number(workerId) }),
+      });
+      setToast(res.message);
+      loadAll();
+    } catch (err) {
+      setToast(err.message);
+    }
+  }
+
+  const totals = analytics?.totals || {
+    total: reports.length,
+    pending: reports.filter((r) => r.status === 'Pending').length,
+    assigned: reports.filter((r) => r.status === 'Assigned').length,
+    resolved: reports.filter((r) => r.status === 'Resolved').length,
+    resolutionRate: 0,
+    avgResolutionHours: 0,
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800">
+              {user.officerSubRole || user.role}
+            </span>
+            <span className="text-xs font-medium text-slate-500">
+              {isStateAdmin
+                ? 'All Tamil Nadu Districts (State CMA View)'
+                : isDistrictAdmin
+                ? `${user.district} District Jurisdiction`
+                : `Geo-Fenced Boundary: ${user.zoneName}`}
+            </span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
+            {isStateAdmin
+              ? 'Tamil Nadu State Sanitation Command Center'
+              : isDistrictAdmin
+              ? `${user.district} District Monitoring Dashboard`
+              : `${user.zoneName} — Officer Console`}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isStateAdmin && (
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <Filter className="w-3.5 h-3.5 text-slate-500" />
+              <select
+                value={selectedDistrict}
+                onChange={(e) => setSelectedDistrict(e.target.value)}
+                className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
+              >
+                <option value="All">All Tamil Nadu</option>
+                {districts.map((d) => (
+                  <option key={d.id} value={d.name}>
+                    {d.name} District
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800"
+          >
+            <option value="All">All Statuses</option>
+            <option value="Pending">Pending (Red)</option>
+            <option value="Assigned">Assigned (Yellow)</option>
+            <option value="Resolved">Resolved (Green)</option>
+          </select>
+
+          <button
+            onClick={loadAll}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between">
+          <span>{toast}</span>
+          <button onClick={() => setToast('')} className="text-emerald-700 underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div className="text-xs font-medium text-slate-500">Total Complaints</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1">{totals.total}</div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
+          <div className="text-xs font-medium text-red-600 flex items-center gap-1">
+            <ShieldAlert className="w-3.5 h-3.5" /> Pending
+          </div>
+          <div className="text-2xl font-extrabold text-red-700 mt-1">{totals.pending}</div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+          <div className="text-xs font-medium text-amber-700 flex items-center gap-1">
+            <Clock className="w-3.5 h-3.5" /> Assigned
+          </div>
+          <div className="text-2xl font-extrabold text-amber-700 mt-1">{totals.assigned}</div>
+        </div>
+        <div className="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm">
+          <div className="text-xs font-medium text-emerald-700 flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" /> Resolved
+          </div>
+          <div className="text-2xl font-extrabold text-emerald-700 mt-1">{totals.resolved}</div>
+        </div>
+        <div className="col-span-2 sm:col-span-1 bg-gradient-to-br from-teal-700 to-emerald-700 text-white rounded-2xl p-4 shadow-sm">
+          <div className="text-xs font-medium text-teal-100 flex items-center gap-1">
+            <TrendingUp className="w-3.5 h-3.5" /> Resolution Rate
+          </div>
+          <div className="text-2xl font-extrabold mt-1">{totals.resolutionRate}%</div>
+          <div className="text-[11px] text-teal-100">Avg {totals.avgResolutionHours} hrs</div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex p-1 rounded-xl bg-slate-200/70">
+          <button
+            onClick={() => setActiveTab('map')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+              activeTab === 'map' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            Live Geo-Fence Map
+          </button>
+          <button
+            onClick={() => setActiveTab('queue')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+              activeTab === 'queue' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            Complaint Queue ({reports.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('analytics')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'analytics' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Analytics &amp; AI Planner
+          </button>
+        </div>
+
+        {activeTab === 'map' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setShowZones((s) => !s)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                showZones
+                  ? 'bg-sky-50 border-sky-300 text-sky-800'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              GeoJSON Zones
+            </button>
+            <button
+              onClick={() => setShowHotspots((s) => !s)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                showHotspots
+                  ? 'bg-red-50 border-red-300 text-red-800'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              DBSCAN Hotspots
+            </button>
+            <button
+              onClick={() => setShowBins((s) => !s)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                showBins
+                  ? 'bg-sky-50 border-sky-300 text-sky-800'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" />
+              MCLP Optimal Bins
+            </button>
+          </div>
+        )}
+      </div>
+
+      {activeTab === 'map' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2">
+            <TamilNaduMap
+              reports={reports}
+              zonesGeoJson={zonesGeoJson}
+              hotspots={analytics?.hotspots || []}
+              binPlacements={analytics?.binPlacements || []}
+              showZones={showZones}
+              showHotspots={showHotspots}
+              showBins={showBins}
+              center={mapCenter}
+              selectedDistrict={selectedDistrict}
+              onSelectReport={(r) => setSelectedReport(r)}
+            />
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col max-h-[565px]">
+            <h3 className="font-bold text-sm text-slate-900 pb-3 border-b border-slate-100 flex items-center justify-between">
+              <span>Active Complaints Feed</span>
+              <span className="text-xs font-normal text-slate-500">{reports.length} items</span>
+            </h3>
+            <div className="overflow-y-auto divide-y divide-slate-100 flex-1 mt-1">
+              {reports.map((r) => (
+                <div
+                  key={r.id}
+                  onClick={() => setSelectedReport(r)}
+                  className="py-3 cursor-pointer hover:bg-slate-50 px-2 rounded-lg transition flex gap-3"
+                >
+                  <img
+                    src={r.beforePhotoUrl}
+                    alt={r.category}
+                    className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono text-xs font-bold text-slate-900 truncate">
+                        {r.ticketCode}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-slate-700 mt-0.5 truncate">
+                      {r.category} • {r.areaName}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">{r.zoneName}</div>
+                    {r.upvotes > 1 && (
+                      <div className="text-[10px] font-semibold text-teal-700 mt-0.5">
+                        +{r.upvotes} citizen upvotes
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {reports.length === 0 && (
+                <div className="py-12 text-center text-xs text-slate-500">
+                  No reports match the current filter.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'queue' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {reports.map((r) => (
+            <div
+              key={r.id}
+              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3"
+            >
+              <div className="flex gap-3">
+                <img
+                  src={r.beforePhotoUrl}
+                  alt={r.category}
+                  onClick={() => setSelectedReport(r)}
+                  className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-slate-900">
+                      {r.ticketCode}
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}
+                    >
+                      {r.status}
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-slate-900">{r.category}</div>
+                  <div className="text-xs text-slate-600 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                    <span className="truncate">{r.areaName}</span>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {r.zoneName} • {r.distanceToZoneHqMeters ?? 0}m from HQ
+                  </div>
+                </div>
+              </div>
+
+              {r.status !== 'Resolved' ? (
+                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                  <select
+                    value={inlineAssignWorker[r.id] ?? r.assignedWorkerId ?? ''}
+                    onChange={(e) =>
+                      setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
+                    }
+                    className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                  >
+                    <option value="">-- Assign Sanitation Worker --</option>
+                    {workers
+                      .filter((w) => !r.zoneId || w.zoneId === r.zoneId || isStateAdmin || isDistrictAdmin)
+                      .map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name} ({w.activeTasks} active)
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    onClick={() => handleQuickAssign(r.id)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    Assign
+                  </button>
+                  <button
+                    onClick={() => setSelectedReport(r)}
+                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                  >
+                    Inspect
+                  </button>
+                </div>
+              ) : (
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-emerald-700">
+                  <span className="font-semibold">
+                    Cleaned by {r.assignedWorkerName || 'Worker'} ({r.resolvedDistanceMeters ?? 0}m GPS proof)
+                  </span>
+                  <button
+                    onClick={() => setSelectedReport(r)}
+                    className="text-teal-700 font-semibold hover:underline"
+                  >
+                    View Before/After
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'analytics' && analytics && (
+        <div className="space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 className="font-bold text-base text-slate-900 mb-3">
+              Tamil Nadu District Performance &amp; Top-Performing Leaderboard
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-4">Rank &amp; District</th>
+                    <th className="py-2 px-3">Total</th>
+                    <th className="py-2 px-3 text-red-600">Pending</th>
+                    <th className="py-2 px-3 text-amber-600">Assigned</th>
+                    <th className="py-2 px-3 text-emerald-600">Resolved</th>
+                    <th className="py-2 pl-3 w-48">Resolution Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {analytics.byDistrict.map((d, idx) => (
+                    <tr key={d.district} className="hover:bg-slate-50">
+                      <td className="py-2.5 pr-4 font-semibold text-slate-900">
+                        #{idx + 1} {d.district}
+                      </td>
+                      <td className="py-2.5 px-3 font-bold">{d.total}</td>
+                      <td className="py-2.5 px-3 text-red-700 font-semibold">{d.pending}</td>
+                      <td className="py-2.5 px-3 text-amber-700 font-semibold">{d.assigned}</td>
+                      <td className="py-2.5 px-3 text-emerald-700 font-semibold">{d.resolved}</td>
+                      <td className="py-2.5 pl-3">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full"
+                              style={{ width: `${d.resolutionRate}%` }}
+                            />
+                          </div>
+                          <span className="font-bold text-slate-800 w-9 text-right">
+                            {d.resolutionRate}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h3 className="font-bold text-base text-slate-900 mb-3">
+              Zone-Wise EO &amp; Sanitary Inspector Accountability
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-4">Local Body / Zone</th>
+                    <th className="py-2 px-3">Responsible Officer (EO / SI)</th>
+                    <th className="py-2 px-3">Total</th>
+                    <th className="py-2 px-3">Pending</th>
+                    <th className="py-2 px-3">Resolved</th>
+                    <th className="py-2 pl-3">Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {analytics.byZone.map((z) => (
+                    <tr key={z.zoneId} className="hover:bg-slate-50">
+                      <td className="py-2.5 pr-4">
+                        <div className="font-semibold text-slate-900">{z.zoneName}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {z.district} • {z.localBodyType}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-slate-800">{z.officerName}</div>
+                        <div className="text-[11px] text-slate-500">{z.officerSubRole}</div>
+                      </td>
+                      <td className="py-2.5 px-3 font-bold">{z.total}</td>
+                      <td className="py-2.5 px-3 text-red-700 font-semibold">{z.pending}</td>
+                      <td className="py-2.5 px-3 text-emerald-700 font-semibold">{z.resolved}</td>
+                      <td className="py-2.5 pl-3 font-bold text-teal-700">{z.resolutionRate}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2 mb-3">
+                <Flame className="w-4 h-4 text-red-600" />
+                DBSCAN Spatial Garbage Hotspots (CleanGreen-AI)
+              </h3>
+              {analytics.hotspots.length === 0 ? (
+                <p className="text-xs text-slate-500">No dense spatial clusters detected yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {analytics.hotspots.map((h) => (
+                    <div
+                      key={h.clusterId}
+                      className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900">Cluster #{h.clusterId}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            h.severity === 'High'
+                              ? 'bg-red-100 text-red-800'
+                              : h.severity === 'Medium'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {h.severity} Priority
+                        </span>
+                      </div>
+                      <div className="text-slate-700 font-medium">{h.zoneName || h.district}</div>
+                      <div className="text-slate-500">
+                        {h.reportCount} total reports ({h.unresolvedCount} active) within {h.radiusMeters}m
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2 mb-3">
+                <Target className="w-4 h-4 text-sky-600" />
+                MCLP Optimal New Bin Placements (CleanGreen-AI)
+              </h3>
+              {!analytics.binPlacements?.length ? (
+                <p className="text-xs text-slate-500">No active waste clusters require new bins.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {analytics.binPlacements.map((b) => (
+                    <div
+                      key={b.binRank}
+                      className="p-3 rounded-xl border border-sky-200 bg-sky-50/50 space-y-1 text-xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sky-950">Recommended Bin #{b.binRank}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold">
+                          Covers {b.coveredReports} spot(s)
+                        </span>
+                      </div>
+                      <div className="text-slate-700 font-medium">
+                        Near {b.areaHint} • {b.zoneName}
+                      </div>
+                      <div className="font-mono text-[11px] text-slate-500">
+                        Optimal Coords: {b.lat}° N, {b.lng}° E (Demand weight: {b.demandWeight})
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <TicketModal
+        report={selectedReport}
+        user={user}
+        workers={workers}
+        onClose={() => setSelectedReport(null)}
+        onUpdated={(updated) => {
+          setSelectedReport(updated);
+          loadAll();
+        }}
+        onOpenResolve={(r) => {
+          setSelectedReport(null);
+          setResolveTarget(r);
+        }}
+      />
+
+      <ResolveModal
+        report={resolveTarget}
+        onClose={() => setResolveTarget(null)}
+        onResolved={(_, msg) => {
+          setToast(msg);
+          loadAll();
+        }}
+      />
+    </div>
+  );
+}

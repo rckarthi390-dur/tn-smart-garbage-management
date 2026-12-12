@@ -1,0 +1,286 @@
+// Tamil Nadu Districts & GeoJSON Administrative Zone Polygons
+// Coordinates use GeoJSON standard [longitude, latitude]
+
+const TN_DISTRICTS = [
+  {
+    id: 'Dindigul',
+    name: 'Dindigul',
+    center: { lat: 10.3624, lng: 77.9695 },
+    zoom: 12,
+    bbox: { minLat: 10.15, maxLat: 10.75, minLng: 77.35, maxLng: 78.35 },
+  },
+  {
+    id: 'Madurai',
+    name: 'Madurai',
+    center: { lat: 9.9252, lng: 78.1198 },
+    zoom: 12,
+    bbox: { minLat: 9.72, maxLat: 10.18, minLng: 77.82, maxLng: 78.48 },
+  },
+  {
+    id: 'Chennai',
+    name: 'Chennai',
+    center: { lat: 13.0627, lng: 80.2507 },
+    zoom: 12,
+    bbox: { minLat: 12.88, maxLat: 13.25, minLng: 80.12, maxLng: 80.35 },
+  },
+  {
+    id: 'Coimbatore',
+    name: 'Coimbatore',
+    center: { lat: 11.0168, lng: 76.9558 },
+    zoom: 12,
+    bbox: { minLat: 10.65, maxLat: 11.35, minLng: 76.75, maxLng: 77.25 },
+  },
+  {
+    id: 'Tiruchirappalli',
+    name: 'Tiruchirappalli',
+    center: { lat: 10.805, lng: 78.698 },
+    zoom: 12,
+    bbox: { minLat: 10.55, maxLat: 11.15, minLng: 78.42, maxLng: 79.02 },
+  },
+];
+
+// Detailed GeoJSON FeatureCollection for Dindigul & Major TN Districts
+const TN_ZONES = [
+  {
+    zoneId: 'dgl-corp-central',
+    name: 'Dindigul Corporation Central Zone',
+    shortName: 'Dindigul Corp Central',
+    district: 'Dindigul',
+    localBodyType: 'Municipal Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 12 - 28 (Rock Fort, Bus Stand, Main Road)',
+    color: '#0ea5e9',
+    hq: { lat: 10.3624, lng: 77.9695 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [77.952, 10.346],
+        [77.992, 10.346],
+        [77.992, 10.373],
+        [77.952, 10.373],
+        [77.952, 10.346],
+      ]],
+    },
+  },
+  {
+    zoneId: 'dgl-corp-north',
+    name: 'Dindigul Corporation North Zone',
+    shortName: 'Dindigul Corp North',
+    district: 'Dindigul',
+    localBodyType: 'Municipal Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 1 - 11 (Nagal Nagar, Begambur, Siluvathur Rd)',
+    color: '#8b5cf6',
+    hq: { lat: 10.386, lng: 77.973 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [77.948, 10.373],
+        [77.996, 10.373],
+        [77.996, 10.402],
+        [77.948, 10.402],
+        [77.948, 10.373],
+      ]],
+    },
+  },
+  {
+    zoneId: 'dgl-tp-chinnalapatti',
+    name: 'Chinnalapatti Town Panchayat',
+    shortName: 'Chinnalapatti TP',
+    district: 'Dindigul',
+    localBodyType: 'Town Panchayat',
+    officerTitle: 'Executive Officer (EO)',
+    wardRange: 'Wards 1 - 18 (Chinnalapatti Bazaar, Gandhigram Rd)',
+    color: '#f97316',
+    hq: { lat: 10.273, lng: 77.924 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [77.898, 10.252],
+        [77.952, 10.252],
+        [77.952, 10.296],
+        [77.898, 10.296],
+        [77.898, 10.252],
+      ]],
+    },
+  },
+  {
+    zoneId: 'dgl-tp-thadikombu',
+    name: 'Thadikombu Town Panchayat',
+    shortName: 'Thadikombu TP',
+    district: 'Dindigul',
+    localBodyType: 'Town Panchayat',
+    officerTitle: 'Executive Officer (EO)',
+    wardRange: 'Wards 1 - 15 (Thadikombu Market, Vedasandur NH-44)',
+    color: '#14b8a6',
+    hq: { lat: 10.418, lng: 77.943 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [77.916, 10.402],
+        [77.970, 10.402],
+        [77.970, 10.442],
+        [77.916, 10.442],
+        [77.916, 10.402],
+      ]],
+    },
+  },
+  {
+    zoneId: 'mdu-corp-central',
+    name: 'Madurai Corporation Central Zone',
+    shortName: 'Madurai Central',
+    district: 'Madurai',
+    localBodyType: 'Municipal Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 42 - 64 (Periyar, Simmakkal, Town Hall Rd)',
+    color: '#ec4899',
+    hq: { lat: 9.921, lng: 78.118 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [78.095, 9.904],
+        [78.140, 9.904],
+        [78.140, 9.940],
+        [78.095, 9.940],
+        [78.095, 9.904],
+      ]],
+    },
+  },
+  {
+    zoneId: 'mdu-corp-east',
+    name: 'Madurai Corporation East Zone',
+    shortName: 'Madurai East',
+    district: 'Madurai',
+    localBodyType: 'Municipal Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 25 - 41 (Anna Nagar, Mattuthavani, KK Nagar)',
+    color: '#6366f1',
+    hq: { lat: 9.934, lng: 78.155 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [78.140, 9.914],
+        [78.178, 9.914],
+        [78.178, 9.956],
+        [78.140, 9.956],
+        [78.140, 9.914],
+      ]],
+    },
+  },
+  {
+    zoneId: 'chn-corp-zone5',
+    name: 'Chennai Corporation Zone 5 (Royapuram)',
+    shortName: 'Chennai Zone 5',
+    district: 'Chennai',
+    localBodyType: 'Greater Chennai Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 49 - 63 (Royapuram, Broadway, Park Town)',
+    color: '#2563eb',
+    hq: { lat: 13.095, lng: 80.282 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [80.258, 13.068],
+        [80.302, 13.068],
+        [80.302, 13.118],
+        [80.258, 13.118],
+        [80.258, 13.068],
+      ]],
+    },
+  },
+  {
+    zoneId: 'chn-corp-zone13',
+    name: 'Chennai Corporation Zone 13 (Adyar)',
+    shortName: 'Chennai Zone 13',
+    district: 'Chennai',
+    localBodyType: 'Greater Chennai Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 170 - 182 (Adyar, Guindy, Velachery North)',
+    color: '#0d9488',
+    hq: { lat: 13.001, lng: 80.252 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [80.218, 12.974],
+        [80.268, 12.974],
+        [80.268, 13.024],
+        [80.218, 13.024],
+        [80.218, 12.974],
+      ]],
+    },
+  },
+  {
+    zoneId: 'cbe-corp-central',
+    name: 'Coimbatore Corporation Central Zone',
+    shortName: 'Coimbatore Central',
+    district: 'Coimbatore',
+    localBodyType: 'Municipal Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 62 - 80 (Gandhipuram, RS Puram, Town Hall)',
+    color: '#d97706',
+    hq: { lat: 11.0168, lng: 76.9558 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [76.932, 10.992],
+        [76.988, 10.992],
+        [76.988, 11.042],
+        [76.932, 11.042],
+        [76.932, 10.992],
+      ]],
+    },
+  },
+  {
+    zoneId: 'try-corp-central',
+    name: 'Tiruchirappalli Corporation Central Zone',
+    shortName: 'Trichy Central',
+    district: 'Tiruchirappalli',
+    localBodyType: 'Municipal Corporation',
+    officerTitle: 'Sanitary Inspector (SI)',
+    wardRange: 'Wards 18 - 35 (Thillai Nagar, Chathiram, Woraiyur)',
+    color: '#7c3aed',
+    hq: { lat: 10.815, lng: 78.693 },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [78.670, 10.785],
+        [78.722, 10.785],
+        [78.722, 10.840],
+        [78.670, 10.840],
+        [78.670, 10.785],
+      ]],
+    },
+  },
+];
+
+function getZonesFeatureCollection(districtFilter = null) {
+  const filtered = districtFilter && districtFilter !== 'All'
+    ? TN_ZONES.filter((z) => z.district.toLowerCase() === districtFilter.toLowerCase())
+    : TN_ZONES;
+
+  return {
+    type: 'FeatureCollection',
+    features: filtered.map((z) => ({
+      type: 'Feature',
+      properties: {
+        zoneId: z.zoneId,
+        name: z.name,
+        shortName: z.shortName,
+        district: z.district,
+        localBodyType: z.localBodyType,
+        officerTitle: z.officerTitle,
+        wardRange: z.wardRange,
+        color: z.color,
+        hq: z.hq,
+      },
+      geometry: z.geometry,
+    })),
+  };
+}
+
+module.exports = {
+  TN_DISTRICTS,
+  TN_ZONES,
+  getZonesFeatureCollection,
+};
+

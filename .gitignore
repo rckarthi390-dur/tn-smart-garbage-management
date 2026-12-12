@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+client/dist/
+dist/
+
+# Environment files
+.env
+server/.env
+client/.env
+
+# Local SQLite database & runtime uploaded photos
+server/data/
+server/uploads/*.png
+server/uploads/*.jpg
+server/uploads/*.jpeg
+server/uploads/*.webp
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

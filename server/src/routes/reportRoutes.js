@@ -1,0 +1,353 @@
+const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const db = require('../db');
+const { authenticate, optionalAuth, requireRole } = require('../middleware/auth');
+const { detectLocationAndZone, distanceMeters, computeSeverityScore } = require('../services/geoService');
+
+const router = express.Router();
+
+const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (_, __, cb) => cb(null, uploadsDir),
+  filename: (_, file, cb) => {
+    const ext = path.extname(file.originalname || '.jpg') || '.jpg';
+    const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
+    cb(null, unique);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
+
+const REPORT_SELECT = `
+  SELECT r.*,
+    off.name AS assignedOfficerName,
+    off.officerSubRole AS assignedOfficerSubRole,
+    wrk.name AS assignedWorkerName,
+    wrk.phone AS assignedWorkerPhone
+  FROM reports r
+  LEFT JOIN users off ON r.assignedOfficerId = off.id
+  LEFT JOIN users wrk ON r.assignedWorkerId = wrk.id
+`;
+
+function generateTicketCode(district) {
+  const codes = {
+    Dindigul: 'DGL',
+    Madurai: 'MDU',
+    Chennai: 'CHN',
+    Coimbatore: 'CBE',
+    Tiruchirappalli: 'TRY',
+  };
+  const prefix = codes[district] || 'TN';
+  const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM reports').get();
+  const nextNum = String((countRow?.cnt || 0) + 1).padStart(3, '0');
+  const rand = String(Math.floor(10 + Math.random() * 89));
+  return `TN-${prefix}-2026-${nextNum}${rand}`;
+}
+
+router.get('/', optionalAuth, (req, res) => {
+  const { district, status, category, zoneId, scope, guestToken } = req.query;
+  const conditions = [];
+  const params = [];
+
+  if (scope === 'mine') {
+    if (req.user && req.user.role === 'CITIZEN') {
+      if (guestToken) {
+        conditions.push('(r.reportedByUserId = ? OR r.guestToken = ?)');
+        params.push(req.user.id, guestToken);
+      } else {
+        conditions.push('r.reportedByUserId = ?');
+        params.push(req.user.id);
+      }
+    } else if (guestToken) {
+      conditions.push('r.guestToken = ?');
+      params.push(guestToken);
+    } else if (req.user) {
+      conditions.push('r.reportedByUserId = ?');
+      params.push(req.user.id);
+    } else {
+      return res.json({ reports: [] });
+    }
+  } else if (scope !== 'public' && req.user) {
+    if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
+      conditions.push('r.district = ?');
+      params.push(req.user.district);
+    } else if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId) {
+      conditions.push('r.zoneId = ?');
+      params.push(req.user.zoneId);
+    } else if (req.user.role === 'WORKER') {
+      conditions.push('r.assignedWorkerId = ?');
+      params.push(req.user.id);
+    }
+  }
+
+  if (district && district !== 'All') {
+    conditions.push('r.district = ?');
+    params.push(district);
+  }
+  if (status && status !== 'All') {
+    conditions.push('r.status = ?');
+    params.push(status);
+  }
+  if (category && category !== 'All') {
+    conditions.push('r.category = ?');
+    params.push(category);
+  }
+  if (zoneId && zoneId !== 'All') {
+    conditions.push('r.zoneId = ?');
+    params.push(zoneId);
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const sql = `${REPORT_SELECT} ${where} ORDER BY datetime(r.createdAt) DESC, r.id DESC`;
+  const reports = db.prepare(sql).all(...params);
+  res.json({ reports });
+});
+
+router.get('/workers', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
+  let sql = `SELECT id, name, email, district, zoneId, zoneName, phone FROM users WHERE role = 'WORKER'`;
+  const params = [];
+
+  if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId) {
+    sql += ' AND zoneId = ?';
+    params.push(req.user.zoneId);
+  } else if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
+    sql += ' AND district = ?';
+    params.push(req.user.district);
+  } else if (req.query.zoneId) {
+    sql += ' AND zoneId = ?';
+    params.push(req.query.zoneId);
+  }
+
+  const workers = db.prepare(sql).all(...params);
+
+  const countStmt = db.prepare(
+    `SELECT COUNT(*) AS activeTasks FROM reports WHERE assignedWorkerId = ? AND status = 'Assigned'`
+  );
+  const enriched = workers.map((w) => ({
+    ...w,
+    activeTasks: countStmt.get(w.id)?.activeTasks || 0,
+  }));
+
+  res.json({ workers: enriched });
+});
+
+router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) => {
+  try {
+    const {
+      lat,
+      lng,
+      category,
+      description = '',
+      reportedByName = 'Public Citizen',
+      guestToken = null,
+    } = req.body || {};
+
+    const numLat = Number(lat);
+    const numLng = Number(lng);
+
+    if (Number.isNaN(numLat) || Number.isNaN(numLng)) {
+      return res.status(400).json({ error: 'Live GPS coordinates (lat, lng) are required' });
+    }
+    if (!category) {
+      return res.status(400).json({ error: 'Garbage category is required' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'Live garbage photo capture is required' });
+    }
+
+    const activeReports = db
+      .prepare(`SELECT * FROM reports WHERE status IN ('Pending', 'Assigned')`)
+      .all();
+
+    for (const existing of activeReports) {
+      const dist = distanceMeters(numLat, numLng, existing.lat, existing.lng);
+      if (dist <= 15) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch {}
+
+        const newUpvotes = (existing.upvotes || 1) + 1;
+        const newSeverity = computeSeverityScore(existing.category, newUpvotes);
+        let tokens = [];
+        try {
+          tokens = JSON.parse(existing.upvotedByTokens || '[]');
+        } catch {}
+        if (guestToken && !tokens.includes(guestToken)) {
+          tokens.push(guestToken);
+        }
+
+        db.prepare(`UPDATE reports SET upvotes = ?, severityScore = ?, upvotedByTokens = ? WHERE id = ?`).run(
+          newUpvotes,
+          newSeverity,
+          JSON.stringify(tokens),
+          existing.id
+        );
+
+        const merged = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(existing.id);
+        return res.status(200).json({
+          duplicate: true,
+          distanceMeters: dist,
+          message: `Duplicate detected within ${dist}m! Your report was merged & upvoted on existing ticket ${existing.ticketCode}.`,
+          report: merged,
+        });
+      }
+    }
+
+    const geo = await detectLocationAndZone(numLat, numLng);
+
+    const officer = db
+      .prepare(`SELECT id FROM users WHERE role = 'ZONE_OFFICER' AND zoneId = ? LIMIT 1`)
+      .get(geo.zoneId);
+
+    const ticketCode = generateTicketCode(geo.district);
+    const beforePhotoUrl = `/uploads/${req.file.filename}`;
+    const userId = req.user ? req.user.id : null;
+    const reporterDisplay = req.user ? req.user.name : reportedByName || 'Public Citizen';
+    const severityScore = computeSeverityScore(category, 1);
+
+    const info = db
+      .prepare(
+        `INSERT INTO reports (
+          ticketCode, category, severityScore, description, status, lat, lng, address, areaName,
+          district, zoneId, zoneName, localBodyType, routingMethod, distanceToZoneHqMeters,
+          beforePhotoUrl, reportedByUserId, reportedByName, guestToken, assignedOfficerId, upvotes
+        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+      )
+      .run(
+        ticketCode,
+        category,
+        severityScore,
+        description.trim(),
+        numLat,
+        numLng,
+        geo.address,
+        geo.areaName,
+        geo.district,
+        geo.zoneId,
+        geo.zoneName,
+        geo.localBodyType,
+        geo.routingMethod,
+        geo.distanceToZoneHqMeters,
+        beforePhotoUrl,
+        userId,
+        reporterDisplay,
+        guestToken,
+        officer ? officer.id : null
+      );
+
+    const created = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(info.lastInsertRowid);
+    res.status(201).json({
+      duplicate: false,
+      message: `Ticket ${ticketCode} auto-routed to ${geo.zoneName} (${geo.officerTitle}).`,
+      report: created,
+    });
+  } catch (err) {
+    console.error('Create report error:', err);
+    res.status(500).json({ error: 'Failed to submit garbage report' });
+  }
+});
+
+router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
+  const reportId = Number(req.params.id);
+  const { workerId } = req.body || {};
+
+  const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+
+  if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId && report.zoneId !== req.user.zoneId) {
+    return res.status(403).json({ error: 'Report is outside your geo-fenced zone' });
+  }
+
+  const worker = db.prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`).get(Number(workerId));
+  if (!worker) {
+    return res.status(400).json({ error: 'Valid Sanitation Worker is required' });
+  }
+
+  db.prepare(
+    `UPDATE reports
+     SET status = 'Assigned',
+         assignedWorkerId = ?,
+         assignedOfficerId = COALESCE(assignedOfficerId, ?),
+         assignedAt = datetime('now')
+     WHERE id = ?`
+  ).run(worker.id, req.user.id, reportId);
+
+  const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
+  res.json({ message: `Assigned to ${worker.name}`, report: updated });
+});
+
+router.patch(
+  '/:id/resolve',
+  authenticate,
+  requireRole('WORKER', 'ZONE_OFFICER', 'STATE_ADMIN'),
+  upload.single('afterPhoto'),
+  (req, res) => {
+    const reportId = Number(req.params.id);
+    const { resolvedLat, resolvedLng, workerNotes = '' } = req.body || {};
+
+    const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
+    if (!report) return res.status(404).json({ error: 'Report not found' });
+
+    if (req.user.role === 'WORKER' && report.assignedWorkerId && report.assignedWorkerId !== req.user.id) {
+      return res.status(403).json({ error: 'Task is not assigned to you' });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ error: '"After Cleaning" photo proof is mandatory' });
+    }
+
+    const rLat = resolvedLat !== undefined ? Number(resolvedLat) : report.lat;
+    const rLng = resolvedLng !== undefined ? Number(resolvedLng) : report.lng;
+    const resolvedDistanceMeters =
+      !Number.isNaN(rLat) && !Number.isNaN(rLng)
+        ? distanceMeters(report.lat, report.lng, rLat, rLng)
+        : 0;
+
+    const afterPhotoUrl = `/uploads/${req.file.filename}`;
+
+    db.prepare(
+      `UPDATE reports
+       SET status = 'Resolved',
+           afterPhotoUrl = ?,
+           resolvedAt = datetime('now'),
+           resolvedLat = ?,
+           resolvedLng = ?,
+           resolvedDistanceMeters = ?,
+           workerNotes = ?
+       WHERE id = ?`
+    ).run(afterPhotoUrl, rLat, rLng, resolvedDistanceMeters, workerNotes.trim(), reportId);
+
+    const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
+    res.json({
+      message: `Ticket ${report.ticketCode} marked as Resolved with GPS proof (${resolvedDistanceMeters}m from spot).`,
+      report: updated,
+    });
+  }
+);
+
+router.post('/:id/upvote', optionalAuth, (req, res) => {
+  const reportId = Number(req.params.id);
+  const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+
+  const nextUpvotes = (report.upvotes || 1) + 1;
+  const nextSeverity = computeSeverityScore(report.category, nextUpvotes);
+  db.prepare('UPDATE reports SET upvotes = ?, severityScore = ? WHERE id = ?').run(
+    nextUpvotes,
+    nextSeverity,
+    reportId
+  );
+  const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
+  res.json({ report: updated });
+});
+
+module.exports = router;
