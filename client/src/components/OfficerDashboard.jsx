@@ -13,7 +13,7 @@ import {
   TrendingUp,
   UserCheck,
 } from 'lucide-react';
-import { apiFetch } from '../api';
+import { apiFetch, assetUrl } from '../api';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
@@ -322,7 +322,7 @@ export default function OfficerDashboard({ user }) {
                   className="py-3 cursor-pointer hover:bg-slate-50 px-2 rounded-lg transition flex gap-3"
                 >
                   <img
-                    src={r.beforePhotoUrl}
+                    src={assetUrl(r.beforePhotoUrl)}
                     alt={r.category}
                     className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
                   />
@@ -368,7 +368,7 @@ export default function OfficerDashboard({ user }) {
             >
               <div className="flex gap-3">
                 <img
-                  src={r.beforePhotoUrl}
+                  src={assetUrl(r.beforePhotoUrl)}
                   alt={r.category}
                   onClick={() => setSelectedReport(r)}
                   className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0"

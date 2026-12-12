@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Tamil Nadu Location-Based Smart City Garbage Management System API",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",

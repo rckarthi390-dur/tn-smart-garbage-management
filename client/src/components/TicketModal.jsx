@@ -10,7 +10,7 @@ import {
   Shield,
   Sparkles,
 } from 'lucide-react';
-import { apiFetch } from '../api';
+import { apiFetch, assetUrl } from '../api';
 
 const STATUS_BADGE = {
   Pending: 'bg-red-100 text-red-800 border-red-200',
@@ -117,7 +117,7 @@ export default function TicketModal({
                 Before Cleaning (Citizen Capture)
               </div>
               <img
-                src={report.beforePhotoUrl}
+                src={assetUrl(report.beforePhotoUrl)}
                 alt="Garbage report before cleaning"
                 className="w-full h-52 object-cover"
               />
@@ -130,7 +130,7 @@ export default function TicketModal({
                   After Cleaning (GPS Verified Proof)
                 </div>
                 <img
-                  src={report.afterPhotoUrl}
+                  src={assetUrl(report.afterPhotoUrl)}
                   alt="Area after cleaning"
                   className="w-full h-52 object-cover"
                 />

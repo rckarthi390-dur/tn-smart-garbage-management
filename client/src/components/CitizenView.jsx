@@ -10,7 +10,7 @@ import {
   RefreshCw,
   ThumbsUp,
 } from 'lucide-react';
-import { apiFetch, getGuestToken } from '../api';
+import { apiFetch, assetUrl, getGuestToken } from '../api';
 import TamilNaduMap from './TamilNaduMap';
 import ReportModal from './ReportModal';
 import TicketModal from './TicketModal';
@@ -167,7 +167,7 @@ export default function CitizenView({ user }) {
                   <div className="grid grid-cols-2 gap-0.5 bg-slate-100">
                     <div className="relative">
                       <img
-                        src={r.beforePhotoUrl}
+                        src={assetUrl(r.beforePhotoUrl)}
                         alt="Before"
                         className={`w-full h-36 object-cover ${!r.afterPhotoUrl ? 'col-span-2' : ''}`}
                       />
@@ -177,7 +177,7 @@ export default function CitizenView({ user }) {
                     </div>
                     {r.afterPhotoUrl ? (
                       <div className="relative">
-                        <img src={r.afterPhotoUrl} alt="After" className="w-full h-36 object-cover" />
+                        <img src={assetUrl(r.afterPhotoUrl)} alt="After" className="w-full h-36 object-cover" />
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-700/90 text-white text-[10px] font-semibold">
                           After Cleaning
                         </span>

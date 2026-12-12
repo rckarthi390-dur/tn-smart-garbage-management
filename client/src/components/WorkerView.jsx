@@ -8,7 +8,7 @@ import {
   Navigation,
   RefreshCw,
 } from 'lucide-react';
-import { apiFetch } from '../api';
+import { apiFetch, assetUrl } from '../api';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
@@ -123,7 +123,7 @@ export default function WorkerView({ user }) {
                 className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden flex flex-col sm:flex-row"
               >
                 <img
-                  src={r.beforePhotoUrl}
+                  src={assetUrl(r.beforePhotoUrl)}
                   alt={r.category}
                   onClick={() => setSelectedReport(r)}
                   className="w-full sm:w-48 h-44 sm:h-auto object-cover cursor-pointer"
@@ -193,7 +193,7 @@ export default function WorkerView({ user }) {
                     className="bg-white rounded-xl border border-emerald-200 p-3 flex items-center gap-3 cursor-pointer hover:bg-emerald-50/40"
                   >
                     <img
-                      src={r.afterPhotoUrl || r.beforePhotoUrl}
+                      src={assetUrl(r.afterPhotoUrl || r.beforePhotoUrl)}
                       alt="Cleaned"
                       className="w-16 h-16 rounded-lg object-cover border border-emerald-200"
                     />
