@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   MapPin,
-  ThumbsUp,
   UserCheck,
   CheckCircle2,
   Clock,
@@ -30,7 +29,18 @@ export default function TicketModal({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
 
+  useEffect(() => {
+    setSelectedWorkerId(report?.assignedWorkerId || '');
+    setFeedback('');
+  }, [report?.id, report?.assignedWorkerId]);
+
   if (!report) return null;
+
+  const zoneWorkers = workers.filter((w) => w.zoneId === report.zoneId);
+  const availableWorkers =
+    zoneWorkers.length > 0
+      ? zoneWorkers
+      : workers.filter((w) => w.district === report.district);
 
   const canAssign =
     user &&
@@ -52,18 +62,6 @@ export default function TicketModal({
         body: JSON.stringify({ workerId: Number(selectedWorkerId) }),
       });
       setFeedback(res.message);
-      if (onUpdated) onUpdated(res.report);
-    } catch (err) {
-      setFeedback(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleUpvote() {
-    setBusy(true);
-    try {
-      const res = await apiFetch(`/api/reports/${report.id}/upvote`, { method: 'POST' });
       if (onUpdated) onUpdated(res.report);
     } catch (err) {
       setFeedback(err.message);
@@ -94,11 +92,6 @@ export default function TicketModal({
               <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
                 {report.category}
               </span>
-              {report.severityScore != null && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">
-                  Priority {report.severityScore}/100
-                </span>
-              )}
             </div>
             <p className="text-xs text-slate-500 mt-1 truncate">
               {report.zoneName} • {report.district} District
@@ -229,8 +222,8 @@ export default function TicketModal({
                   onChange={(e) => setSelectedWorkerId(e.target.value)}
                   className="flex-1 px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
                 >
-                  <option value="">-- Select Sanitation Worker in Zone --</option>
-                  {workers.map((w) => (
+                  <option value="">-- Select Sanitation Worker in {report.zoneName || report.district} --</option>
+                  {availableWorkers.map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name} ({w.activeTasks || 0} active)
                     </option>
@@ -247,18 +240,7 @@ export default function TicketModal({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={handleUpvote}
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
-              >
-                <ThumbsUp className="w-3.5 h-3.5 text-teal-600" />
-                Upvote ({report.upvotes || 1})
-              </button>
-            </div>
-
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <div className="flex items-center gap-2">
               {canResolve && onOpenResolve && (
                 <button

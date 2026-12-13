@@ -390,14 +390,19 @@ export default function OfficerDashboard({ user }) {
                       }
                       className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
                     >
-                      <option value="">-- Assign Sanitation Worker --</option>
-                      {workers
-                        .filter((w) => !r.zoneId || w.zoneId === r.zoneId || isStateAdmin || isDistrictAdmin)
-                        .map((w) => (
+                      <option value="">-- Select Zone Sanitation Worker --</option>
+                      {(() => {
+                        const zoneMatches = workers.filter((w) => w.zoneId === r.zoneId);
+                        const list =
+                          zoneMatches.length > 0
+                            ? zoneMatches
+                            : workers.filter((w) => w.district === r.district);
+                        return list.map((w) => (
                           <option key={w.id} value={w.id}>
                             {w.name} ({w.activeTasks} active)
                           </option>
-                        ))}
+                        ));
+                      })()}
                     </select>
                     <button
                       onClick={() => handleQuickAssign(r.id)}
