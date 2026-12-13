@@ -241,7 +241,7 @@ export default function OfficerDashboard({ user }) {
               activeTab === 'map' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
-            Live Geo-Fence Map
+            Map
           </button>
           <button
             onClick={() => setActiveTab('queue')}
@@ -311,70 +311,18 @@ export default function OfficerDashboard({ user }) {
       </div>
 
       {activeTab === 'map' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2">
-            <TamilNaduMap
-              reports={reports}
-              zonesGeoJson={zonesGeoJson}
-              hotspots={analytics?.hotspots || []}
-              binPlacements={analytics?.binPlacements || []}
-              showZones={showZones}
-              showHotspots={showHotspots}
-              showBins={showBins}
-              center={mapCenter}
-              selectedDistrict={selectedDistrict}
-              onSelectReport={(r) => setSelectedReport(r)}
-            />
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col max-h-[565px]">
-            <h3 className="font-bold text-sm text-slate-900 pb-3 border-b border-slate-100 flex items-center justify-between">
-              <span>Active Complaints Feed</span>
-              <span className="text-xs font-normal text-slate-500">{reports.length} items</span>
-            </h3>
-            <div className="overflow-y-auto divide-y divide-slate-100 flex-1 mt-1">
-              {reports.map((r) => (
-                <div
-                  key={r.id}
-                  onClick={() => setSelectedReport(r)}
-                  className="py-3 cursor-pointer hover:bg-slate-50 px-2 rounded-lg transition flex gap-3"
-                >
-                  <img
-                    src={assetUrl(r.beforePhotoUrl)}
-                    alt={r.category}
-                    className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-xs font-bold text-slate-900 truncate">
-                        {r.ticketCode}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}
-                      >
-                        {r.status}
-                      </span>
-                    </div>
-                    <div className="text-xs font-semibold text-slate-700 mt-0.5 truncate">
-                      {r.category} • {r.areaName}
-                    </div>
-                    <div className="text-[11px] text-slate-500 truncate">{r.zoneName}</div>
-                    {r.upvotes > 1 && (
-                      <div className="text-[10px] font-semibold text-teal-700 mt-0.5">
-                        +{r.upvotes} citizen upvotes
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {reports.length === 0 && (
-                <div className="py-12 text-center text-xs text-slate-500">
-                  No reports match the current filter.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <TamilNaduMap
+          reports={reports}
+          zonesGeoJson={zonesGeoJson}
+          hotspots={analytics?.hotspots || []}
+          binPlacements={analytics?.binPlacements || []}
+          showZones={showZones}
+          showHotspots={showHotspots}
+          showBins={showBins}
+          center={mapCenter}
+          selectedDistrict={selectedDistrict}
+          onSelectReport={(r) => setSelectedReport(r)}
+        />
       )}
 
       {activeTab === 'queue' && (
