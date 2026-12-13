@@ -32,11 +32,20 @@ router.get('/summary', optionalAuth, (req, res) => {
 
   let where = '';
   const params = [];
-  if (req.user?.role === 'ZONE_OFFICER' && req.user.zoneId) {
-    where = 'WHERE r.zoneId = ?';
-    params.push(req.user.zoneId);
+  if (req.user?.role === 'ZONE_OFFICER') {
+    if (req.user.zoneId && req.user.zoneName && req.user.district) {
+      where =
+        'WHERE (r.zoneId = ? OR r.assignedOfficerId = ? OR (lower(r.zoneName) = lower(?) AND lower(r.district) = lower(?)))';
+      params.push(req.user.zoneId, req.user.id, req.user.zoneName, req.user.district);
+    } else if (req.user.zoneId) {
+      where = 'WHERE (r.zoneId = ? OR r.assignedOfficerId = ?)';
+      params.push(req.user.zoneId, req.user.id);
+    } else {
+      where = 'WHERE r.assignedOfficerId = ?';
+      params.push(req.user.id);
+    }
   } else if (scopeDistrict) {
-    where = 'WHERE r.district = ?';
+    where = 'WHERE lower(r.district) = lower(?)';
     params.push(scopeDistrict);
   }
 
@@ -130,12 +139,24 @@ router.get('/summary', optionalAuth, (req, res) => {
       ? zoneDistrictParam
       : scopeDistrict;
 
+  const customOfficerZones = officers
+    .filter((o) => o.zoneId && !TN_ZONES.some((z) => z.zoneId === o.zoneId))
+    .map((o) => ({
+      zoneId: o.zoneId,
+      name: o.zoneName,
+      shortName: o.zoneName,
+      district: o.district,
+      localBodyType: (o.officerSubRole || '').includes('EO') ? 'Town Panchayat' : 'Municipal Corporation',
+      officerTitle: o.officerSubRole || 'Executive Officer (EO)',
+    }));
+  const allKnownZones = [...TN_ZONES, ...customOfficerZones];
+
   const zonesPool =
     req.user?.role === 'ZONE_OFFICER' && req.user.zoneId
-      ? TN_ZONES.filter((z) => z.zoneId === req.user.zoneId)
+      ? allKnownZones.filter((z) => z.zoneId === req.user.zoneId)
       : effectiveZoneDistrict
-      ? TN_ZONES.filter((z) => z.district === effectiveZoneDistrict)
-      : TN_ZONES;
+      ? allKnownZones.filter((z) => (z.district || '').toLowerCase() === effectiveZoneDistrict.toLowerCase())
+      : allKnownZones;
 
   const byZone = zonesPool
     .map((z) => {
@@ -182,11 +203,18 @@ router.get('/summary', optionalAuth, (req, res) => {
   const binPlacements = computeOptimalBinPlacements(reports, 800, 3);
 
   const matchingReports = allReports.filter((r) => {
-    if (req.user?.role === 'ZONE_OFFICER' && req.user.zoneId) {
-      return r.zoneId === req.user.zoneId;
+    if (req.user?.role === 'ZONE_OFFICER') {
+      return (
+        (req.user.zoneId && r.zoneId === req.user.zoneId) ||
+        r.assignedOfficerId === req.user.id ||
+        (req.user.zoneName &&
+          req.user.district &&
+          String(r.zoneName || '').toLowerCase() === String(req.user.zoneName).toLowerCase() &&
+          String(r.district || '').toLowerCase() === String(req.user.district).toLowerCase())
+      );
     }
     if (effectiveZoneDistrict) {
-      return r.district === effectiveZoneDistrict;
+      return String(r.district || '').toLowerCase() === effectiveZoneDistrict.toLowerCase();
     }
     return true;
   });

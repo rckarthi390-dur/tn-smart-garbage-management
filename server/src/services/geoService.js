@@ -1,5 +1,59 @@
 const turf = require('@turf/turf');
+const db = require('../db');
 const { TN_DISTRICTS, TN_ZONES } = require('../data/tnZones');
+
+function toTitleCase(str) {
+  return String(str || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function slugifyZone(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
+
+const ZONE_STOP_WORDS = new Set([
+  'town',
+  'panchayat',
+  'panchayathu',
+  'panchayath',
+  'tp',
+  'village',
+  'gram',
+  'municipal',
+  'municipality',
+  'corporation',
+  'corp',
+  'greater',
+  'zone',
+  'ward',
+  'wards',
+  'central',
+  'north',
+  'south',
+  'east',
+  'west',
+  'district',
+  'collectorate',
+  'admin',
+  'tamil',
+  'nadu',
+  'india',
+  'local',
+  'body',
+]);
+
+function extractZoneKeywords(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !ZONE_STOP_WORDS.has(w));
+}
 
 /**
  * Reverse geocode coordinates using OpenStreetMap Nominatim API
@@ -11,7 +65,7 @@ async function reverseGeocodeNominatim(lat, lng) {
     'TN-SmartGarbage-CollegeProject/1.0';
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  const timeoutId = setTimeout(() => controller.abort(), 3000);
 
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=16&addressdetails=1`;
@@ -41,11 +95,36 @@ async function reverseGeocodeNominatim(lat, lng) {
       addr.road ||
       addr.city_district ||
       'Local Street';
+    const panchayatHint =
+      addr.village ||
+      addr.town ||
+      addr.municipality ||
+      addr.suburb ||
+      addr.city_district ||
+      addr.neighbourhood ||
+      '';
+
+    const addressTokens = [
+      addr.village,
+      addr.town,
+      addr.municipality,
+      addr.suburb,
+      addr.neighbourhood,
+      addr.city_district,
+      addr.city,
+      addr.county,
+      addr.road,
+      data.display_name,
+    ]
+      .filter(Boolean)
+      .map((v) => String(v).trim().toLowerCase());
 
     return {
       source: 'nominatim',
       displayName: data.display_name || `${areaName}, Tamil Nadu`,
       areaName,
+      panchayatHint: panchayatHint ? String(panchayatHint).trim() : '',
+      addressTokens,
       rawDistrict: rawDistrict.replace(/\s*District$/i, '').trim(),
       state: addr.state || 'Tamil Nadu',
     };
@@ -55,6 +134,8 @@ async function reverseGeocodeNominatim(lat, lng) {
       source: 'turf-fallback',
       displayName: null,
       areaName: null,
+      panchayatHint: '',
+      addressTokens: [],
       rawDistrict: null,
       state: 'Tamil Nadu',
     };
@@ -63,13 +144,17 @@ async function reverseGeocodeNominatim(lat, lng) {
 
 function normalizeDistrict(rawDistrict, lat, lng) {
   if (rawDistrict) {
-    const lower = rawDistrict.toLowerCase();
+    const cleaned = String(rawDistrict).replace(/\s*District$/i, '').trim();
+    const lower = cleaned.toLowerCase();
     if (lower.includes('dindigul')) return 'Dindigul';
     if (lower.includes('madurai')) return 'Madurai';
     if (lower.includes('chennai')) return 'Chennai';
     if (lower.includes('coimbatore')) return 'Coimbatore';
     if (lower.includes('tiruchirappalli') || lower.includes('trichy')) {
       return 'Tiruchirappalli';
+    }
+    if (cleaned.length >= 3) {
+      return toTitleCase(cleaned);
     }
   }
 
@@ -95,8 +180,41 @@ function normalizeDistrict(rawDistrict, lat, lng) {
   return nearest.name;
 }
 
+function matchRegisteredZoneOfficer(district, addressTokens) {
+  if (!addressTokens || addressTokens.length === 0) return null;
+  let officers = [];
+  try {
+    officers = db
+      .prepare(
+        `SELECT id, name, officerSubRole, district, zoneId, zoneName
+         FROM users WHERE role = 'ZONE_OFFICER' AND zoneName IS NOT NULL`
+      )
+      .all();
+  } catch {
+    return null;
+  }
+
+  const combinedText = addressTokens.join(' | ');
+  const sorted = [...officers].sort((a, b) => {
+    const aSame = (a.district || '').toLowerCase() === (district || '').toLowerCase() ? 0 : 1;
+    const bSame = (b.district || '').toLowerCase() === (district || '').toLowerCase() ? 0 : 1;
+    return aSame - bSame;
+  });
+
+  for (const off of sorted) {
+    const keywords = extractZoneKeywords(off.zoneName);
+    if (keywords.length === 0) continue;
+    // Match when all meaningful words (usually the town/panchayat name like "nilakottai" or "chinnalapatti") appear in Nominatim address
+    const allMatched = keywords.every((kw) => combinedText.includes(kw));
+    if (allMatched) {
+      return off;
+    }
+  }
+  return null;
+}
+
 /**
- * Detect District & Zone via Turf.js Point-in-Polygon + Nominatim Reverse Geocoding
+ * Detect District & Panchayat/Zone via Turf.js Point-in-Polygon + Nominatim Reverse Geocoding
  */
 async function detectLocationAndZone(lat, lng) {
   const numLat = Number(lat);
@@ -116,23 +234,63 @@ async function detectLocationAndZone(lat, lng) {
 
   const geo = await reverseGeocodeNominatim(numLat, numLng);
 
-  const district = matchedZone
+  let district = matchedZone
     ? matchedZone.district
     : normalizeDistrict(geo.rawDistrict, numLat, numLng);
 
+  // If outside hardcoded GeoJSON polygons, match the Nominatim address against registered EOs/SIs in DB
   if (!matchedZone) {
-    routingMethod = 'nearest-zone-fallback';
-    const districtZones = TN_ZONES.filter((z) => z.district === district);
-    const pool = districtZones.length > 0 ? districtZones : TN_ZONES;
+    const matchedOfficer = matchRegisteredZoneOfficer(district, geo.addressTokens);
+    if (matchedOfficer) {
+      routingMethod = 'nominatim-panchayat-match';
+      district = matchedOfficer.district || district;
+      const isTP =
+        (matchedOfficer.officerSubRole || '').includes('EO') ||
+        (matchedOfficer.zoneName || '').toLowerCase().includes('panchayat');
+      matchedZone = {
+        zoneId: matchedOfficer.zoneId,
+        name: matchedOfficer.zoneName,
+        shortName: matchedOfficer.zoneName,
+        district,
+        localBodyType: isTP ? 'Town Panchayat' : 'Municipal Corporation',
+        officerTitle: matchedOfficer.officerSubRole || 'Executive Officer (EO)',
+        wardRange: matchedOfficer.zoneName,
+        hq: { lat: numLat, lng: numLng },
+      };
+    } else if (
+      geo.panchayatHint &&
+      geo.panchayatHint.toLowerCase() !== district.toLowerCase()
+    ) {
+      routingMethod = 'nominatim-localbody';
+      const cleanPanchayat = toTitleCase(geo.panchayatHint);
+      const zoneSlug = `${district.toLowerCase().slice(0, 3)}-${slugifyZone(cleanPanchayat)}`;
+      const looksUrban = /city|corporation|metro|chennai|madurai|coimbatore/i.test(cleanPanchayat);
+      matchedZone = {
+        zoneId: zoneSlug,
+        name: looksUrban ? `${cleanPanchayat} Municipal Zone` : `${cleanPanchayat} Town Panchayat`,
+        shortName: cleanPanchayat,
+        district,
+        localBodyType: looksUrban ? 'Municipality / Corporation' : 'Town Panchayat',
+        officerTitle: looksUrban ? 'Sanitary Inspector (SI)' : 'Executive Officer (EO)',
+        wardRange: cleanPanchayat,
+        hq: { lat: numLat, lng: numLng },
+      };
+    } else {
+      routingMethod = 'nearest-zone-fallback';
+      const districtZones = TN_ZONES.filter(
+        (z) => z.district.toLowerCase() === district.toLowerCase()
+      );
+      const pool = districtZones.length > 0 ? districtZones : TN_ZONES;
 
-    let minDist = Infinity;
-    for (const z of pool) {
-      const dist = turf.distance(point, turf.point([z.hq.lng, z.hq.lat]), {
-        units: 'meters',
-      });
-      if (dist < minDist) {
-        minDist = dist;
-        matchedZone = z;
+      let minDist = Infinity;
+      for (const z of pool) {
+        const dist = turf.distance(point, turf.point([z.hq.lng, z.hq.lat]), {
+          units: 'meters',
+        });
+        if (dist < minDist) {
+          minDist = dist;
+          matchedZone = z;
+        }
       }
     }
   }

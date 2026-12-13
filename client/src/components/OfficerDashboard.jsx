@@ -223,12 +223,17 @@ export default function OfficerDashboard({ user }) {
         }
         firstNotifPollRef.current = false;
       } else {
+        let hasNew = false;
         for (const n of list) {
           if (!knownNotifIdsRef.current.has(n.id)) {
             knownNotifIdsRef.current.add(n.id);
             setLiveNotifBanner(n);
             sendMobileNotification(n.title, n.message, n.ticketCode || 'tn-officer');
+            hasNew = true;
           }
+        }
+        if (hasNew) {
+          loadAll();
         }
       }
     } catch {}
@@ -314,7 +319,10 @@ export default function OfficerDashboard({ user }) {
     }
     if (activeTab === 'sanitation-workers' && isExecutiveOfficer) {
       apiFetch('/api/auth/workers')
-        .then((res) => setZoneWorkers(res.workers || []))
+        .then((res) => {
+          setWorkerFormError('');
+          setZoneWorkers(res.workers || []);
+        })
         .catch((err) => setWorkerFormError(err.message));
     }
   }, [activeTab, isDistrictAdmin, isStateAdmin, isExecutiveOfficer]);

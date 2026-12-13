@@ -44,14 +44,27 @@ router.post('/detect', async (req, res) => {
 
     const officer = db
       .prepare(
-        `SELECT id, name, officerSubRole, zoneName, phone
-         FROM users WHERE role = 'ZONE_OFFICER' AND zoneId = ? LIMIT 1`
+        `SELECT id, name, officerSubRole, district, zoneId, zoneName, phone
+         FROM users
+         WHERE role = 'ZONE_OFFICER'
+           AND (zoneId = ? OR (lower(zoneName) = lower(?) AND lower(district) = lower(?)))
+         LIMIT 1`
       )
-      .get(detected.zoneId);
+      .get(detected.zoneId, detected.zoneName, detected.district);
+
+    const districtAdmin = db
+      .prepare(
+        `SELECT id, name, officerSubRole, district, zoneName, phone
+         FROM users
+         WHERE role = 'DISTRICT_ADMIN' AND lower(district) = lower(?)
+         LIMIT 1`
+      )
+      .get(detected.district);
 
     res.json({
       ...detected,
       assignedOfficer: officer || null,
+      assignedDistrictAdmin: districtAdmin || null,
       nearbyDuplicate,
     });
   } catch (err) {

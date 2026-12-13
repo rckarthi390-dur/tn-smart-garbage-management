@@ -298,16 +298,20 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                 </span>
               </div>
               <div>
-                <span className="font-semibold">District &amp; Zone:</span>{' '}
+                <span className="font-semibold">District &amp; Panchayat / Zone:</span>{' '}
                 {submitResult.report.district} • {submitResult.report.zoneName}
               </div>
+              {submitResult.report.address && (
+                <div className="break-words">
+                  <span className="font-semibold">Tracked Address:</span>{' '}
+                  {submitResult.report.address}
+                </div>
+              )}
               <div>
-                <span className="font-semibold">Assigned Officer:</span>{' '}
-                {submitResult.report.assignedOfficerName || 'Zone Officer'}
-              </div>
-              <div>
-                <span className="font-semibold">Priority Upvotes:</span>{' '}
-                {submitResult.report.upvotes} citizen report(s)
+                <span className="font-semibold">Notified &amp; Routed To:</span>{' '}
+                {submitResult.report.assignedOfficerName || submitResult.report.zoneName} &amp;{' '}
+                {submitResult.report.assignedDistrictCollectorate ||
+                  `${submitResult.report.district} District Admin`}
               </div>
             </div>
 
@@ -446,17 +450,24 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                 <div className="space-y-2">
                   <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs space-y-1">
                     <div className="font-bold text-emerald-900 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Auto-Detected: {geoInfo.district} District • {geoInfo.zoneName}
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Auto-Detected: {geoInfo.district} District • {geoInfo.zoneName}
+                      </span>
                     </div>
-                    <div className="text-emerald-800">
-                      Area: {geoInfo.areaName} ({geoInfo.routingMethod})
+                    <div className="text-emerald-800 break-words">
+                      Address: {geoInfo.address}
                     </div>
-                    {geoInfo.assignedOfficer && (
-                      <div className="text-emerald-900 font-medium">
-                        Auto-Routes To: {geoInfo.assignedOfficer.name}
-                      </div>
-                    )}
+                    <div className="text-emerald-900 font-medium break-words">
+                      Notifies &amp; Sends Report Only To:{' '}
+                      {geoInfo.assignedOfficer
+                        ? `${geoInfo.assignedOfficer.name} (${geoInfo.zoneName})`
+                        : geoInfo.zoneName}{' '}
+                      &amp;{' '}
+                      {geoInfo.assignedDistrictAdmin
+                        ? geoInfo.assignedDistrictAdmin.zoneName
+                        : `${geoInfo.district} District Admin`}
+                    </div>
                   </div>
 
                   {geoInfo.nearbyDuplicate && (

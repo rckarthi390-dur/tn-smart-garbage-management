@@ -79,13 +79,24 @@ router.get('/', optionalAuth, (req, res) => {
     } else {
       return res.json({ reports: [] });
     }
-  } else if (scope !== 'public' && req.user) {
+  } else if (req.user && ['DISTRICT_ADMIN', 'ZONE_OFFICER', 'WORKER'].includes(req.user.role)) {
+    // Strictly lock District Admins to their District, Panchayat/Zone Officers to their Panchayat/Zone, and Workers to their tasks
     if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
-      conditions.push('r.district = ?');
+      conditions.push('lower(r.district) = lower(?)');
       params.push(req.user.district);
-    } else if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId) {
-      conditions.push('r.zoneId = ?');
-      params.push(req.user.zoneId);
+    } else if (req.user.role === 'ZONE_OFFICER') {
+      if (req.user.zoneId && req.user.zoneName && req.user.district) {
+        conditions.push(
+          '(r.zoneId = ? OR r.assignedOfficerId = ? OR (lower(r.zoneName) = lower(?) AND lower(r.district) = lower(?)))'
+        );
+        params.push(req.user.zoneId, req.user.id, req.user.zoneName, req.user.district);
+      } else if (req.user.zoneId) {
+        conditions.push('(r.zoneId = ? OR r.assignedOfficerId = ?)');
+        params.push(req.user.zoneId, req.user.id);
+      } else {
+        conditions.push('r.assignedOfficerId = ?');
+        params.push(req.user.id);
+      }
     } else if (req.user.role === 'WORKER') {
       conditions.push('r.assignedWorkerId = ?');
       params.push(req.user.id);
@@ -221,6 +232,23 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
           existing.id
         );
 
+        const nowIso = new Date().toISOString();
+        const notifyRecipients = new Set();
+        if (existing.assignedOfficerId) notifyRecipients.add(existing.assignedOfficerId);
+        if (existing.assignedDistrictAdminId) notifyRecipients.add(existing.assignedDistrictAdminId);
+        for (const recipientId of notifyRecipients) {
+          db.prepare(
+            `INSERT INTO notifications (recipientUserId, ticketCode, title, message, isRead, createdAt)
+             VALUES (?, ?, ?, ?, 0, ?)`
+          ).run(
+            recipientId,
+            existing.ticketCode,
+            `Repeated Citizen Report • ${existing.ticketCode}`,
+            `Another citizen reported ${existing.category} (${dist}m away) at ${existing.areaName || existing.zoneName}. Priority raised to ${newSeverity}/100.`,
+            nowIso
+          );
+        }
+
         const merged = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(existing.id);
         return res.status(200).json({
           duplicate: true,
@@ -233,9 +261,25 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
 
     const geo = await detectLocationAndZone(numLat, numLng);
 
-    const officer = db
-      .prepare(`SELECT id FROM users WHERE role = 'ZONE_OFFICER' AND zoneId = ? LIMIT 1`)
-      .get(geo.zoneId);
+    // Route strictly to the detected Panchayat / Zone EO or SI + that District's District Admin
+    const zoneOfficers = db
+      .prepare(
+        `SELECT id, name, officerSubRole, district, zoneId, zoneName
+         FROM users
+         WHERE role = 'ZONE_OFFICER'
+           AND (zoneId = ? OR (lower(zoneName) = lower(?) AND lower(district) = lower(?)))`
+      )
+      .all(geo.zoneId, geo.zoneName, geo.district);
+    const primaryOfficer = zoneOfficers[0] || null;
+
+    const districtAdmins = db
+      .prepare(
+        `SELECT id, name, district, zoneName
+         FROM users
+         WHERE role = 'DISTRICT_ADMIN' AND lower(district) = lower(?)`
+      )
+      .all(geo.district);
+    const primaryDistrictAdmin = districtAdmins[0] || null;
 
     const ticketCode = generateTicketCode(geo.district);
     const beforePhotoUrl = `/uploads/${req.file.filename}`;
@@ -249,8 +293,9 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
         `INSERT INTO reports (
           ticketCode, category, severityScore, description, status, lat, lng, address, areaName,
           district, zoneId, zoneName, localBodyType, routingMethod, distanceToZoneHqMeters,
-          beforePhotoUrl, reportedByUserId, reportedByName, guestToken, assignedOfficerId, upvotes, createdAt
-        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+          beforePhotoUrl, reportedByUserId, reportedByName, guestToken,
+          assignedOfficerId, assignedDistrictAdminId, upvotes, createdAt
+        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
       )
       .run(
         ticketCode,
@@ -271,14 +316,41 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
         userId,
         reporterDisplay,
         guestToken,
-        officer ? officer.id : null,
+        primaryOfficer ? primaryOfficer.id : null,
+        primaryDistrictAdmin ? primaryDistrictAdmin.id : null,
         createdAt
       );
+
+    // Notify ONLY the target Panchayat/Zone Officer(s) and District Admin(s)
+    const insertNotif = db.prepare(
+      `INSERT INTO notifications (recipientUserId, ticketCode, title, message, isRead, createdAt)
+       VALUES (?, ?, ?, ?, 0, ?)`
+    );
+
+    for (const off of zoneOfficers) {
+      insertNotif.run(
+        off.id,
+        ticketCode,
+        `New Garbage Alert • ${geo.zoneName}`,
+        `${category} reported at ${geo.areaName}. Address: ${geo.address}`,
+        createdAt
+      );
+    }
+
+    for (const da of districtAdmins) {
+      insertNotif.run(
+        da.id,
+        ticketCode,
+        `New ${geo.district} Report • ${geo.zoneName}`,
+        `${category} reported at ${geo.areaName} (${geo.zoneName}). Routed to Panchayat/Zone Officer.`,
+        createdAt
+      );
+    }
 
     const created = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(info.lastInsertRowid);
     res.status(201).json({
       duplicate: false,
-      message: `Ticket ${ticketCode} auto-routed to ${geo.zoneName} (${geo.officerTitle}).`,
+      message: `Ticket ${ticketCode} routed & notified to ${geo.zoneName} and ${geo.district} District Admin.`,
       report: created,
     });
   } catch (err) {
@@ -294,8 +366,22 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
   const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
   if (!report) return res.status(404).json({ error: 'Report not found' });
 
-  if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId && report.zoneId !== req.user.zoneId) {
-    return res.status(403).json({ error: 'Report is outside your geo-fenced zone' });
+  if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
+    if (String(report.district || '').toLowerCase() !== String(req.user.district).toLowerCase()) {
+      return res.status(403).json({ error: 'Report is outside your district jurisdiction' });
+    }
+  }
+  if (req.user.role === 'ZONE_OFFICER') {
+    const matchesZoneId = req.user.zoneId && report.zoneId === req.user.zoneId;
+    const matchesOfficer = report.assignedOfficerId === req.user.id;
+    const matchesZoneName =
+      req.user.zoneName &&
+      req.user.district &&
+      String(report.zoneName || '').toLowerCase() === String(req.user.zoneName).toLowerCase() &&
+      String(report.district || '').toLowerCase() === String(req.user.district).toLowerCase();
+    if (!matchesZoneId && !matchesOfficer && !matchesZoneName) {
+      return res.status(403).json({ error: 'Report is outside your geo-fenced zone' });
+    }
   }
 
   // State Super Admin assigns & notifies the District Collectorate
