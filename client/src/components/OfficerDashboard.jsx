@@ -1062,44 +1062,6 @@ export default function OfficerDashboard({ user }) {
         </div>
       </div>
 
-      {isDindigulZoneOfficer && dindigulBlocks.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-orange-600" />
-              Dindigul Zone / Panchayat Selector (Click any area to view its Map &amp; Reports only):
-            </span>
-            <span className="text-[11px] font-semibold text-orange-700 shrink-0">
-              Active: {activeEoZoneLabel}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {[
-              { id: 'dgl-corp-central', label: 'Dindigul Corp Central' },
-              { id: 'dgl-corp-north', label: 'Dindigul Corp North' },
-              ...dindigulTownPanchayats.map((tp) => ({
-                id: tp.zoneId,
-                label: `${tp.en} TP (${tp.ta})`,
-              })),
-              ...dindigulBlocks.map((b) => ({ id: b.blockId, label: `${b.en} Block (${b.ta})` })),
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectEoPanchayat(item.id, item.label)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition shrink-0 ${
-                  eoSelectedZoneId === item.id
-                    ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-orange-50 hover:border-orange-200'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-200/70 w-full sm:w-auto">
           <button
