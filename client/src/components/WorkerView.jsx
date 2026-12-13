@@ -32,6 +32,7 @@ export default function WorkerView({ user }) {
   const [reports, setReports] = useState([]);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
   const [showZones, setShowZones] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('All');
   const [viewMode, setViewModeState] = useState(getInitialWorkerMode);
   const lastReportRef = useRef(null);
   const lastResolveRef = useRef(null);
@@ -205,11 +206,18 @@ export default function WorkerView({ user }) {
     return null;
   }, [zonesGeoJson]);
 
+  const pendingCount = reports.filter((r) => r.status === 'Pending').length;
+  const assignedCount = reports.filter((r) => r.status === 'Assigned').length;
+  const resolvedCount = reports.filter((r) => r.status === 'Resolved').length;
   const activeTasks = reports.filter((r) => r.status !== 'Resolved');
   const completedTasks = reports.filter((r) => r.status === 'Resolved');
+  const filteredReports = useMemo(() => {
+    if (statusFilter === 'All') return reports;
+    return reports.filter((r) => r.status === statusFilter);
+  }, [reports, statusFilter]);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 space-y-5">
+    <div className="max-w-5xl mx-auto px-4 py-5 space-y-4">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
@@ -278,7 +286,7 @@ export default function WorkerView({ user }) {
                 viewMode === 'list' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600'
               }`}
             >
-              <List className="w-3.5 h-3.5" /> Tasks ({reports.length})
+              <List className="w-3.5 h-3.5" /> Tasks ({filteredReports.length})
             </button>
             {isDindigulWorker && (
               <button
@@ -301,42 +309,58 @@ export default function WorkerView({ user }) {
         </div>
       </div>
 
-      {isDindigulWorker && dindigulBlocks.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-slate-800 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-amber-600" />
-              Dindigul Zone / Panchayat Selector (Click any area to view its Map &amp; Tasks only):
-            </span>
-            <span className="text-[11px] font-semibold text-amber-800 shrink-0">
-              Active: {activeWorkerZoneLabel}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {[
-              { id: '__assigned__', label: 'My Assigned' },
-              { id: 'dgl-corp-central', label: 'Dindigul Corp Central' },
-              { id: 'dgl-corp-north', label: 'Dindigul Corp North' },
-              { id: 'dgl-tp-chinnalapatti', label: 'Chinnalapatti TP' },
-              { id: 'dgl-tp-thadikombu', label: 'Thadikombu TP' },
-              ...dindigulBlocks.map((b) => ({ id: b.blockId, label: `${b.en} (${b.ta})` })),
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectWorkerPanchayat(item.id, item.label)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition shrink-0 ${
-                  selectedZoneId === item.id
-                    ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50 hover:border-amber-200'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Status Filter & Summary Cards (Total Complaints / Pending / Assigned / Resolved) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          {
+            key: 'All',
+            label: 'Total Complaints',
+            count: reports.length,
+            activeClass: 'border-slate-800 bg-slate-900 text-white shadow-sm',
+            idleClass: 'border-slate-200 bg-white text-slate-900 hover:border-slate-300',
+            subClass: statusFilter === 'All' ? 'text-slate-300' : 'text-slate-500',
+          },
+          {
+            key: 'Pending',
+            label: 'Pending',
+            count: pendingCount,
+            activeClass: 'border-red-600 bg-red-600 text-white shadow-sm',
+            idleClass: 'border-red-200 bg-white text-red-700 hover:bg-red-50/40',
+            subClass: statusFilter === 'Pending' ? 'text-red-100' : 'text-red-600',
+          },
+          {
+            key: 'Assigned',
+            label: 'Assigned',
+            count: assignedCount,
+            activeClass: 'border-amber-500 bg-amber-500 text-white shadow-sm',
+            idleClass: 'border-amber-200 bg-white text-amber-700 hover:bg-amber-50/40',
+            subClass: statusFilter === 'Assigned' ? 'text-amber-100' : 'text-amber-600',
+          },
+          {
+            key: 'Resolved',
+            label: 'Resolved',
+            count: resolvedCount,
+            activeClass: 'border-emerald-600 bg-emerald-600 text-white shadow-sm',
+            idleClass: 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50/40',
+            subClass: statusFilter === 'Resolved' ? 'text-emerald-100' : 'text-emerald-600',
+          },
+        ].map((card) => (
+          <button
+            key={card.key}
+            type="button"
+            onClick={() => {
+              setStatusFilter(card.key);
+              if (viewMode === 'panchayats') setViewMode('list');
+            }}
+            className={`text-left rounded-2xl border p-3.5 shadow-sm transition ${
+              statusFilter === card.key ? card.activeClass : card.idleClass
+            }`}
+          >
+            <div className={`text-xs font-semibold ${card.subClass}`}>{card.label}</div>
+            <div className="text-2xl font-extrabold mt-0.5">{card.count}</div>
+          </button>
+        ))}
+      </div>
 
       {toast && (
         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between">
@@ -356,7 +380,7 @@ export default function WorkerView({ user }) {
                 <span className="text-amber-800">{activeWorkerZoneLabel}</span>
               </span>
               <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
-                {reports.length} report(s)
+                {filteredReports.length} {statusFilter === 'All' ? 'report(s)' : `${statusFilter} report(s)`}
               </span>
             </div>
             <button
@@ -372,7 +396,7 @@ export default function WorkerView({ user }) {
             </button>
           </div>
           <TamilNaduMap
-            reports={reports}
+            reports={filteredReports}
             zonesGeoJson={zonesGeoJson}
             showZones={showZones}
             center={mapCenter}
@@ -502,18 +526,26 @@ export default function WorkerView({ user }) {
         </div>
       ) : (
         <div className="space-y-4">
-          {activeTasks.length === 0 ? (
+          {filteredReports.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-              All assigned tasks in your queue are resolved!
+              {statusFilter === 'All'
+                ? 'No complaints or tasks found in this area.'
+                : `No ${statusFilter} complaints in this area.`}
             </div>
           ) : (
-            activeTasks.map((r) => (
+            filteredReports.map((r) => (
               <div
                 key={r.id}
-                className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden flex flex-col sm:flex-row"
+                className={`bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col sm:flex-row ${
+                  r.status === 'Resolved'
+                    ? 'border-emerald-200'
+                    : r.status === 'Pending'
+                    ? 'border-red-200'
+                    : 'border-amber-200'
+                }`}
               >
                 <img
-                  src={assetUrl(r.beforePhotoUrl)}
+                  src={assetUrl(r.status === 'Resolved' && r.afterPhotoUrl ? r.afterPhotoUrl : r.beforePhotoUrl)}
                   alt={r.category}
                   onClick={() => openInspect(r)}
                   className="w-full sm:w-48 h-44 sm:h-auto object-cover cursor-pointer"
@@ -524,7 +556,15 @@ export default function WorkerView({ user }) {
                       <span className="font-mono text-xs font-bold text-slate-900">
                         {r.ticketCode}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                          r.status === 'Resolved'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : r.status === 'Pending'
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
                         {r.status}
                       </span>
                     </div>
@@ -539,6 +579,12 @@ export default function WorkerView({ user }) {
                     </p>
                     {r.description && (
                       <p className="text-xs text-slate-500 mt-1">{r.description}</p>
+                    )}
+                    {r.status === 'Resolved' && r.resolvedDistanceMeters != null && (
+                      <p className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        GPS verified {r.resolvedDistanceMeters}m from spot
+                      </p>
                     )}
                   </div>
 
@@ -567,52 +613,19 @@ export default function WorkerView({ user }) {
                       <Eye className="w-3.5 h-3.5" />
                       Inspect
                     </button>
-                    <button
-                      onClick={() => openResolve(r)}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      Upload After-Cleaning Proof
-                    </button>
+                    {r.status !== 'Resolved' && (
+                      <button
+                        onClick={() => openResolve(r)}
+                        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        Upload After-Cleaning Proof
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
             ))
-          )}
-
-          {completedTasks.length > 0 && (
-            <div className="space-y-2 pt-2">
-              <h2 className="text-sm font-bold text-slate-700 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                Completed Tasks ({completedTasks.length})
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {completedTasks.map((r) => (
-                  <div
-                    key={r.id}
-                    onClick={() => openInspect(r)}
-                    className="bg-white rounded-xl border border-emerald-200 p-3 flex items-center gap-3 cursor-pointer hover:bg-emerald-50/40"
-                  >
-                    <img
-                      src={assetUrl(r.afterPhotoUrl || r.beforePhotoUrl)}
-                      alt="Cleaned"
-                      className="w-16 h-16 rounded-lg object-cover border border-emerald-200"
-                    />
-                    <div className="min-w-0">
-                      <div className="font-mono text-xs font-bold text-emerald-800">
-                        {r.ticketCode} • Resolved
-                      </div>
-                      <div className="text-xs font-semibold text-slate-900 truncate">
-                        {r.areaName}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        GPS verified {r.resolvedDistanceMeters ?? 0}m from spot
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
         </div>
       )}
