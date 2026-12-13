@@ -30,6 +30,7 @@ import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
+import SearchableZoneSelect from './SearchableZoneSelect';
 
 const STATUS_BADGE = {
   Pending: 'bg-red-100 text-red-800 border-red-200',
@@ -467,6 +468,101 @@ export default function OfficerDashboard({ user }) {
     return items;
   }, [dindigulBlocks]);
 
+  const dindigulSelectorGroups = useMemo(() => {
+    return [
+      {
+        label: 'Dindigul Corporation',
+        options: [
+          {
+            zoneId: 'dgl-corp-central',
+            name: 'Dindigul Corporation Central Zone',
+            subLabel: 'Sanitary Inspector (SI)',
+          },
+          {
+            zoneId: 'dgl-corp-north',
+            name: 'Dindigul Corporation North Zone',
+            subLabel: 'Sanitary Inspector (SI)',
+          },
+        ],
+      },
+      ...(dindigulTownPanchayats.length > 0
+        ? [
+            {
+              label: `Dindigul ${dindigulTownPanchayats.length} Town Panchayats (பேரூராட்சிகள்)`,
+              options: dindigulTownPanchayats.map((tp) => ({
+                zoneId: tp.zoneId,
+                name: tp.name,
+                subLabel: `${tp.taluk} Taluk • Town Panchayat`,
+                searchText: `${tp.en} ${tp.ta} ${tp.taluk} town panchayat`,
+              })),
+            },
+          ]
+        : []),
+      ...(dindigulBlocks.length > 0
+        ? [
+            {
+              label: `Dindigul ${dindigulBlocks.length} Panchayat Unions (Blocks)`,
+              options: dindigulBlocks.map((b) => ({
+                zoneId: b.blockId,
+                name: `${b.en} Panchayat Union (${b.ta})`,
+                subLabel: `${b.panchayats.length} Village Panchayats`,
+                searchText: `${b.en} ${b.ta} block union`,
+              })),
+            },
+          ]
+        : []),
+      ...(dindigulVillageOptions.length > 0
+        ? [
+            {
+              label: `All ${dindigulVillageOptions.length} Village Panchayats`,
+              options: dindigulVillageOptions.map((vp) => ({
+                zoneId: vp.zoneId,
+                name: vp.name,
+                subLabel: vp.blockName,
+                searchText: `${vp.name} ${vp.blockName}`,
+              })),
+            },
+          ]
+        : []),
+    ];
+  }, [dindigulTownPanchayats, dindigulBlocks, dindigulVillageOptions]);
+
+  const officerFormSelectorGroups = useMemo(() => {
+    const groups = [
+      {
+        label: `${user.district} Zones & Town Panchayats`,
+        options: districtZonesList.map((z) => ({
+          zoneId: z.zoneId,
+          name: z.name,
+          subLabel: z.localBodyType,
+          searchText: `${z.name} ${z.localBodyType} ${z.wardRange || ''}`,
+        })),
+      },
+    ];
+    if (dindigulVillageOptions.length > 0) {
+      groups.push({
+        label: `Dindigul Village Panchayats (${dindigulVillageOptions.length})`,
+        options: dindigulVillageOptions.map((vp) => ({
+          zoneId: vp.zoneId,
+          name: vp.name,
+          subLabel: vp.blockName,
+          searchText: `${vp.name} ${vp.blockName}`,
+        })),
+      });
+    }
+    groups.push({
+      label: 'Custom Jurisdiction',
+      options: [
+        {
+          zoneId: '__custom__',
+          name: '+ Custom Town Panchayat / Ward',
+          subLabel: 'Enter a custom panchayat or ward name',
+        },
+      ],
+    });
+    return groups;
+  }, [user.district, districtZonesList, dindigulVillageOptions]);
+
   const activeEoZoneLabel = useMemo(() => {
     if (!isDindigulZoneOfficer) return user.zoneName;
     if (eoSelectedZoneId === 'dgl-corp-central') return 'Dindigul Corporation Central Zone';
@@ -887,7 +983,7 @@ export default function OfficerDashboard({ user }) {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-hidden">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-clip">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -913,50 +1009,14 @@ export default function OfficerDashboard({ user }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {isDindigulZoneOfficer && (
-            <div className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 max-w-full">
-              <Building2 className="w-3.5 h-3.5 text-orange-700 shrink-0" />
-              <select
-                value={eoSelectedZoneId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const lbl = e.target.options[e.target.selectedIndex]?.text || val;
-                  selectEoPanchayat(val, lbl);
-                }}
-                className="bg-transparent text-xs font-semibold text-orange-950 focus:outline-none max-w-[230px]"
-              >
-                <optgroup label="Dindigul Corporation">
-                  <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
-                  <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
-                </optgroup>
-                {dindigulTownPanchayats.length > 0 && (
-                  <optgroup label="Dindigul 23 Town Panchayats (பேரூராட்சிகள்)">
-                    {dindigulTownPanchayats.map((tp) => (
-                      <option key={tp.zoneId} value={tp.zoneId}>
-                        {tp.en} ({tp.ta}) — {tp.taluk}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {dindigulBlocks.length > 0 && (
-                  <optgroup label="Dindigul 14 Panchayat Unions (Blocks)">
-                    {dindigulBlocks.map((b) => (
-                      <option key={b.blockId} value={b.blockId}>
-                        {b.en} ({b.ta}) — {b.panchayats.length} Panchayats
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {dindigulVillageOptions.length > 0 && (
-                  <optgroup label="All 308 Village Panchayats">
-                    {dindigulVillageOptions.map((vp) => (
-                      <option key={vp.zoneId} value={vp.zoneId}>
-                        {vp.name} ({vp.blockName})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </div>
+            <SearchableZoneSelect
+              value={eoSelectedZoneId}
+              onChange={(val, lbl) => selectEoPanchayat(val, lbl)}
+              groups={dindigulSelectorGroups}
+              fallbackLabel={activeEoZoneLabel}
+              placeholder="Search Panchayat / Town / Block (EN or தமிழ்)..."
+              variant="orange-pill"
+            />
           )}
           {isStateAdmin && (
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
@@ -2206,31 +2266,14 @@ export default function OfficerDashboard({ user }) {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Assigned Zone / Town Panchayat *
                 </label>
-                <select
-                  required
+                <SearchableZoneSelect
                   value={newOfficerForm.zoneId}
-                  onChange={(e) => setNewOfficerForm((p) => ({ ...p, zoneId: e.target.value }))}
-                  className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  <option value="">-- Select {user.district} Zone / Panchayat --</option>
-                  <optgroup label="Urban / Town Panchayats &amp; Blocks">
-                    {districtZonesList.map((z) => (
-                      <option key={z.zoneId} value={z.zoneId}>
-                        {z.name} ({z.localBodyType})
-                      </option>
-                    ))}
-                  </optgroup>
-                  {dindigulBlocks.length > 0 && (
-                    <optgroup label="Dindigul Village Panchayats (308 Panchayats)">
-                      {dindigulVillageOptions.map((vp) => (
-                        <option key={vp.zoneId} value={vp.zoneId}>
-                          {vp.name} — {vp.blockName}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <option value="__custom__">+ Custom Town Panchayat / Ward</option>
-                </select>
+                  onChange={(zId) => setNewOfficerForm((p) => ({ ...p, zoneId: zId }))}
+                  groups={officerFormSelectorGroups}
+                  fallbackLabel={`-- Select ${user.district} Zone / Panchayat --`}
+                  placeholder="Search Town / Village Panchayat (EN or தமிழ்)..."
+                  variant="form"
+                />
               </div>
 
               {newOfficerForm.zoneId === '__custom__' && (
@@ -2519,48 +2562,17 @@ export default function OfficerDashboard({ user }) {
                   Assigned Town Panchayat / Zone *
                 </label>
                 {isDindigulZoneOfficer ? (
-                  <select
-                    required
+                  <SearchableZoneSelect
                     value={newWorkerForm.zoneId || eoSelectedZoneId}
-                    onChange={(e) => {
-                      const zId = e.target.value;
+                    onChange={(zId) => {
                       setNewWorkerForm((p) => ({ ...p, zoneId: zId }));
                       setEoSelectedZoneId(zId);
                     }}
-                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-medium text-slate-800"
-                  >
-                    <optgroup label="Dindigul Corporation">
-                      <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
-                      <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
-                    </optgroup>
-                    {dindigulTownPanchayats.length > 0 && (
-                      <optgroup label="Dindigul 23 Town Panchayats (பேரூராட்சிகள்)">
-                        {dindigulTownPanchayats.map((tp) => (
-                          <option key={tp.zoneId} value={tp.zoneId}>
-                            {tp.en} Town Panchayat ({tp.ta})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {dindigulBlocks.length > 0 && (
-                      <optgroup label="Dindigul 14 Panchayat Unions (Blocks)">
-                        {dindigulBlocks.map((b) => (
-                          <option key={b.blockId} value={b.blockId}>
-                            {b.en} Panchayat Union ({b.ta})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {dindigulVillageOptions.length > 0 && (
-                      <optgroup label="All 308 Village Panchayats">
-                        {dindigulVillageOptions.map((vp) => (
-                          <option key={vp.zoneId} value={vp.zoneId}>
-                            {vp.name} ({vp.blockName})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
+                    groups={dindigulSelectorGroups}
+                    fallbackLabel={resolveWorkerZoneLabel(newWorkerForm.zoneId || eoSelectedZoneId)}
+                    placeholder="Search Panchayat / Town / Block (EN or தமிழ்)..."
+                    variant="form"
+                  />
                 ) : (
                   <div className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 break-words">
                     {user.zoneName || user.district} ({user.district})

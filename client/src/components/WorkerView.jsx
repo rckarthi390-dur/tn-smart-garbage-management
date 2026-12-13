@@ -15,6 +15,7 @@ import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
+import SearchableZoneSelect from './SearchableZoneSelect';
 
 function getInitialWorkerMode() {
   return getHashTab('map') === 'list' ? 'list' : 'map';
@@ -164,6 +165,75 @@ export default function WorkerView({ user }) {
     return zonesGeoJson?.features?.[0]?.properties?.name || user.zoneName;
   }, [isDindigulWorker, selectedZoneId, dindigulTownPanchayats, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
 
+  const workerSelectorGroups = useMemo(() => {
+    return [
+      {
+        label: 'Assigned Zone',
+        options: [
+          {
+            zoneId: '__assigned__',
+            name: `My Assigned Tasks (${user.zoneName})`,
+            subLabel: 'Default assigned tasks in your zone',
+          },
+        ],
+      },
+      {
+        label: 'Dindigul Corporation',
+        options: [
+          {
+            zoneId: 'dgl-corp-central',
+            name: 'Dindigul Corporation Central Zone',
+            subLabel: 'Corporation Zone',
+          },
+          {
+            zoneId: 'dgl-corp-north',
+            name: 'Dindigul Corporation North Zone',
+            subLabel: 'Corporation Zone',
+          },
+        ],
+      },
+      ...(dindigulTownPanchayats.length > 0
+        ? [
+            {
+              label: `Dindigul ${dindigulTownPanchayats.length} Town Panchayats (பேரூராட்சிகள்)`,
+              options: dindigulTownPanchayats.map((tp) => ({
+                zoneId: tp.zoneId,
+                name: tp.name,
+                subLabel: `${tp.taluk} Taluk • Town Panchayat`,
+                searchText: `${tp.en} ${tp.ta} ${tp.taluk}`,
+              })),
+            },
+          ]
+        : []),
+      ...(dindigulBlocks.length > 0
+        ? [
+            {
+              label: `Dindigul ${dindigulBlocks.length} Panchayat Unions (Blocks)`,
+              options: dindigulBlocks.map((b) => ({
+                zoneId: b.blockId,
+                name: `${b.en} Panchayat Union (${b.ta})`,
+                subLabel: `${b.panchayats.length} Village Panchayats`,
+                searchText: `${b.en} ${b.ta}`,
+              })),
+            },
+          ]
+        : []),
+      ...(dindigulVillageOptions.length > 0
+        ? [
+            {
+              label: `All ${dindigulVillageOptions.length} Village Panchayats`,
+              options: dindigulVillageOptions.map((vp) => ({
+                zoneId: vp.zoneId,
+                name: vp.name,
+                subLabel: vp.blockName,
+                searchText: `${vp.name} ${vp.blockName}`,
+              })),
+            },
+          ]
+        : []),
+    ];
+  }, [user.zoneName, dindigulTownPanchayats, dindigulBlocks, dindigulVillageOptions]);
+
   function selectWorkerPanchayat(zoneId, label, switchToMode = null) {
     setSelectedZoneId(zoneId);
     if (switchToMode) setViewMode(switchToMode);
@@ -229,51 +299,14 @@ export default function WorkerView({ user }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {isDindigulWorker && (
-            <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 max-w-full">
-              <Building2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-              <select
-                value={selectedZoneId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const lbl = e.target.options[e.target.selectedIndex]?.text || val;
-                  selectWorkerPanchayat(val, lbl);
-                }}
-                className="bg-transparent text-xs font-semibold text-amber-950 focus:outline-none max-w-[200px]"
-              >
-                <option value="__assigned__">My Assigned Tasks ({user.zoneName})</option>
-                <optgroup label="Dindigul Corporation">
-                  <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
-                  <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
-                </optgroup>
-                {dindigulTownPanchayats.length > 0 && (
-                  <optgroup label="Dindigul 23 Town Panchayats (பேரூராட்சிகள்)">
-                    {dindigulTownPanchayats.map((tp) => (
-                      <option key={tp.zoneId} value={tp.zoneId}>
-                        {tp.en} ({tp.ta}) — {tp.taluk}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {dindigulBlocks.length > 0 && (
-                  <optgroup label="Dindigul 14 Panchayat Unions (Blocks)">
-                    {dindigulBlocks.map((b) => (
-                      <option key={b.blockId} value={b.blockId}>
-                        {b.en} ({b.ta}) — {b.panchayats.length} Panchayats
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {dindigulVillageOptions.length > 0 && (
-                  <optgroup label="All 308 Village Panchayats">
-                    {dindigulVillageOptions.map((vp) => (
-                      <option key={vp.zoneId} value={vp.zoneId}>
-                        {vp.name} ({vp.blockName})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </div>
+            <SearchableZoneSelect
+              value={selectedZoneId}
+              onChange={(val, lbl) => selectWorkerPanchayat(val, lbl)}
+              groups={workerSelectorGroups}
+              fallbackLabel={activeWorkerZoneLabel}
+              placeholder="Search Panchayat / Town / Block (EN or தமிழ்)..."
+              variant="amber-pill"
+            />
           )}
 
           <div className="inline-flex p-1 rounded-xl bg-slate-100">
