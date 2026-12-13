@@ -361,7 +361,7 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
 
 router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
   const reportId = Number(req.params.id);
-  const { workerId, districtAdminId } = req.body || {};
+  const { workerId, districtAdminId, zoneOfficerId } = req.body || {};
 
   const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
   if (!report) return res.status(404).json({ error: 'Report not found' });
@@ -417,6 +417,59 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
     const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
     return res.json({
       message: `Assigned & notification sent to ${distAdmin.zoneName} (${distAdmin.name})`,
+      report: updated,
+    });
+  }
+
+  // District Admin (or State Admin) assigns & notifies the Panchayat EO / Sanitary Inspector
+  if (zoneOfficerId) {
+    if (req.user.role === 'ZONE_OFFICER') {
+      return res.status(403).json({ error: 'Zone Officers assign tasks to Sanitation Workers' });
+    }
+    const zoneOfficer = db
+      .prepare(`SELECT * FROM users WHERE id = ? AND role = 'ZONE_OFFICER'`)
+      .get(Number(zoneOfficerId));
+    if (!zoneOfficer) {
+      return res.status(400).json({ error: 'Valid Panchayat EO / Sanitary Inspector is required' });
+    }
+    if (
+      req.user.role === 'DISTRICT_ADMIN' &&
+      req.user.district &&
+      req.user.district !== 'All' &&
+      String(zoneOfficer.district || '').toLowerCase() !== String(req.user.district).toLowerCase()
+    ) {
+      return res.status(403).json({ error: 'Cannot assign to an officer outside your district' });
+    }
+
+    const nowIso = new Date().toISOString();
+    db.prepare(
+      `UPDATE reports
+       SET status = CASE WHEN status = 'Pending' THEN 'Assigned' ELSE status END,
+           assignedOfficerId = ?,
+           assignedDistrictAdminId = COALESCE(assignedDistrictAdminId, ?),
+           assignedAt = COALESCE(assignedAt, ?)
+       WHERE id = ?`
+    ).run(
+      zoneOfficer.id,
+      req.user.role === 'DISTRICT_ADMIN' ? req.user.id : null,
+      nowIso,
+      reportId
+    );
+
+    db.prepare(
+      `INSERT INTO notifications (recipientUserId, ticketCode, title, message, isRead, createdAt)
+       VALUES (?, ?, ?, ?, 0, ?)`
+    ).run(
+      zoneOfficer.id,
+      report.ticketCode,
+      `Assigned by District Admin • ${report.ticketCode}`,
+      `${report.category} at ${report.areaName} (${report.address || report.zoneName}) assigned to ${zoneOfficer.name} (${zoneOfficer.officerSubRole}).`,
+      nowIso
+    );
+
+    const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
+    return res.json({
+      message: `Assigned & notification sent to ${zoneOfficer.name} (${zoneOfficer.zoneName})`,
       report: updated,
     });
   }

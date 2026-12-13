@@ -22,14 +22,19 @@ export default function TicketModal({
   user,
   workers = [],
   districtAdmins = [],
+  zoneOfficers = [],
   onClose,
   onUpdated,
   onOpenResolve,
 }) {
   const isStateAdmin = user?.role === 'STATE_ADMIN';
+  const isDistrictAdmin = user?.role === 'DISTRICT_ADMIN';
   const [selectedWorkerId, setSelectedWorkerId] = useState(report?.assignedWorkerId || '');
   const [selectedCollectorateId, setSelectedCollectorateId] = useState(
     report?.assignedDistrictAdminId || ''
+  );
+  const [selectedZoneOfficerId, setSelectedZoneOfficerId] = useState(
+    report?.assignedOfficerId || ''
   );
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -38,14 +43,44 @@ export default function TicketModal({
     ? districtAdmins.filter((d) => d.district === report.district)
     : [];
 
+  const exactZoneOfficers = report
+    ? zoneOfficers.filter(
+        (zo) =>
+          zo.zoneId === report.zoneId ||
+          (zo.zoneName &&
+            report.zoneName &&
+            zo.zoneName.toLowerCase() === report.zoneName.toLowerCase() &&
+            String(zo.district || '').toLowerCase() === String(report.district || '').toLowerCase())
+      )
+    : [];
+  const districtZoneOfficers = report
+    ? zoneOfficers.filter(
+        (zo) => String(zo.district || '').toLowerCase() === String(report.district || '').toLowerCase()
+      )
+    : [];
+  const availableZoneOfficers =
+    exactZoneOfficers.length > 0 ? exactZoneOfficers : districtZoneOfficers;
+
   useEffect(() => {
     setSelectedWorkerId(report?.assignedWorkerId || '');
     const defaultDistAdmin =
       report?.assignedDistrictAdminId ||
       (report ? districtAdmins.find((d) => d.district === report.district)?.id || '' : '');
     setSelectedCollectorateId(defaultDistAdmin);
+    const defaultZoneOfficer =
+      report?.assignedOfficerId || exactZoneOfficers[0]?.id || '';
+    setSelectedZoneOfficerId(defaultZoneOfficer);
     setFeedback('');
-  }, [report?.id, report?.assignedWorkerId, report?.assignedDistrictAdminId, report?.district, districtAdmins]);
+  }, [
+    report?.id,
+    report?.assignedWorkerId,
+    report?.assignedDistrictAdminId,
+    report?.assignedOfficerId,
+    report?.district,
+    report?.zoneId,
+    districtAdmins,
+    zoneOfficers,
+  ]);
 
   if (!report) return null;
 
@@ -74,6 +109,25 @@ export default function TicketModal({
         const res = await apiFetch(`/api/reports/${report.id}/assign`, {
           method: 'PATCH',
           body: JSON.stringify({ districtAdminId: Number(selectedCollectorateId) }),
+        });
+        setFeedback(res.message);
+        if (onUpdated) onUpdated(res.report);
+      } catch (err) {
+        setFeedback(err.message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (isDistrictAdmin) {
+      if (!selectedZoneOfficerId) return;
+      setBusy(true);
+      setFeedback('');
+      try {
+        const res = await apiFetch(`/api/reports/${report.id}/assign`, {
+          method: 'PATCH',
+          body: JSON.stringify({ zoneOfficerId: Number(selectedZoneOfficerId) }),
         });
         setFeedback(res.message);
         if (onUpdated) onUpdated(res.report);
@@ -253,6 +307,8 @@ export default function TicketModal({
                 <UserCheck className="w-4 h-4" />
                 {isStateAdmin
                   ? 'Assign Task District Collectorate'
+                  : isDistrictAdmin
+                  ? 'Assign Task to Panchayat EO / Sanitary Inspector'
                   : 'Assign Task to Zone Sanitation Worker'}
               </div>
               {isStateAdmin ? (
@@ -283,6 +339,34 @@ export default function TicketModal({
                       : report.assignedDistrictAdminId
                       ? 'Re-Assign Collectorate'
                       : 'Assign District Collectorate'}
+                  </button>
+                </div>
+              ) : isDistrictAdmin ? (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={selectedZoneOfficerId}
+                    onChange={(e) => setSelectedZoneOfficerId(e.target.value)}
+                    className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
+                  >
+                    <option value="">
+                      -- Select Panchayat EO / SI in {report.zoneName || report.district} --
+                    </option>
+                    {availableZoneOfficers.map((zo) => (
+                      <option key={zo.id} value={zo.id}>
+                        {zo.name} — {zo.officerSubRole} ({zo.zoneName})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={handleAssign}
+                    disabled={!selectedZoneOfficerId || busy}
+                    className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-sm font-semibold"
+                  >
+                    {busy
+                      ? 'Assigning & Notifying...'
+                      : report.assignedOfficerId
+                      ? 'Re-Assign EO / SI'
+                      : 'Assign EO / SI'}
                   </button>
                 </div>
               ) : (

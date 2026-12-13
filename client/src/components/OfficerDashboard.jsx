@@ -362,6 +362,30 @@ export default function OfficerDashboard({ user }) {
       return;
     }
 
+    if (isDistrictAdmin) {
+      const matchedZoneOff = zoneOfficers.find(
+        (zo) =>
+          zo.zoneId === report.zoneId ||
+          (zo.zoneName &&
+            report.zoneName &&
+            zo.zoneName.toLowerCase() === report.zoneName.toLowerCase() &&
+            String(zo.district || '').toLowerCase() === String(report.district || '').toLowerCase())
+      );
+      const targetId = selectedId || report.assignedOfficerId || matchedZoneOff?.id;
+      if (!targetId) return;
+      try {
+        const res = await apiFetch(`/api/reports/${report.id}/assign`, {
+          method: 'PATCH',
+          body: JSON.stringify({ zoneOfficerId: Number(targetId) }),
+        });
+        setToast(res.message);
+        loadAll();
+      } catch (err) {
+        setToast(err.message);
+      }
+      return;
+    }
+
     if (!selectedId) return;
     try {
       const res = await apiFetch(`/api/reports/${report.id}/assign`, {
@@ -1064,6 +1088,51 @@ export default function OfficerDashboard({ user }) {
                           ));
                         })()}
                       </select>
+                    ) : isDistrictAdmin ? (
+                      <select
+                        value={
+                          inlineAssignWorker[r.id] ??
+                          r.assignedOfficerId ??
+                          zoneOfficers.find(
+                            (zo) =>
+                              zo.zoneId === r.zoneId ||
+                              (zo.zoneName &&
+                                r.zoneName &&
+                                zo.zoneName.toLowerCase() === r.zoneName.toLowerCase() &&
+                                String(zo.district || '').toLowerCase() === String(r.district || '').toLowerCase())
+                          )?.id ??
+                          ''
+                        }
+                        onChange={(e) =>
+                          setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                      >
+                        <option value="">-- Select Panchayat EO / SI ({r.zoneName || r.district}) --</option>
+                        {(() => {
+                          const exact = zoneOfficers.filter(
+                            (zo) =>
+                              zo.zoneId === r.zoneId ||
+                              (zo.zoneName &&
+                                r.zoneName &&
+                                zo.zoneName.toLowerCase() === r.zoneName.toLowerCase() &&
+                                String(zo.district || '').toLowerCase() === String(r.district || '').toLowerCase())
+                          );
+                          const list =
+                            exact.length > 0
+                              ? exact
+                              : zoneOfficers.filter(
+                                  (zo) =>
+                                    String(zo.district || '').toLowerCase() ===
+                                    String(r.district || '').toLowerCase()
+                                );
+                          return list.map((zo) => (
+                            <option key={zo.id} value={zo.id}>
+                              {zo.name} — {zo.officerSubRole} ({zo.zoneName})
+                            </option>
+                          ));
+                        })()}
+                      </select>
                     ) : (
                       <select
                         value={inlineAssignWorker[r.id] ?? r.assignedWorkerId ?? ''}
@@ -1092,7 +1161,11 @@ export default function OfficerDashboard({ user }) {
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
-                      {isStateAdmin ? 'Assign Collectorate' : 'Assign'}
+                      {isStateAdmin
+                        ? 'Assign Collectorate'
+                        : isDistrictAdmin
+                        ? 'Assign EO / SI'
+                        : 'Assign'}
                     </button>
                     <button
                       onClick={() => openInspectModal(r)}
@@ -2392,6 +2465,7 @@ export default function OfficerDashboard({ user }) {
         user={user}
         workers={workers}
         districtAdmins={districtAdmins}
+        zoneOfficers={zoneOfficers}
         onClose={closeInspectModal}
         onUpdated={(updated) => {
           lastReportRef.current = updated;
