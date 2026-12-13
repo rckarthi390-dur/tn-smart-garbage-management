@@ -527,6 +527,10 @@ export default function OfficerDashboard({ user }) {
     ];
   }, [dindigulTownPanchayats, dindigulBlocks, dindigulVillageOptions]);
 
+  const districtZonesList = useMemo(() => {
+    return (zonesGeoJson?.features || []).map((f) => f.properties);
+  }, [zonesGeoJson]);
+
   const officerFormSelectorGroups = useMemo(() => {
     const groups = [
       {
@@ -734,10 +738,6 @@ export default function OfficerDashboard({ user }) {
       setSavingEditAdmin(false);
     }
   }
-
-  const districtZonesList = useMemo(() => {
-    return (zonesGeoJson?.features || []).map((f) => f.properties);
-  }, [zonesGeoJson]);
 
   async function handleCreateZoneOfficer(e) {
     e.preventDefault();
