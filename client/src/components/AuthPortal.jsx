@@ -26,8 +26,8 @@ const PRIMARY_DEMO_ROLES = [
   },
   {
     demoKey: 'eo_chinnalapatti',
-    title: 'EO (Chinnalapatti - Dindigul)',
-    subtitle: 'Executive Officer • Chinnalapatti Town Panchayat',
+    title: 'Executive Officer (EO)',
+    subtitle: 'Executive Officer • Town Panchayat Jurisdiction',
     badge: 'Tier 3 • Zone EO',
     color: 'border-orange-200 bg-orange-50/70 hover:bg-orange-100/80 text-orange-950',
     iconBg: 'bg-orange-600 text-white',
@@ -35,8 +35,8 @@ const PRIMARY_DEMO_ROLES = [
   },
   {
     demoKey: 'si_dindigul_central',
-    title: 'Sanitary Inspector (Dindigul Corp)',
-    subtitle: 'Dindigul Corporation Central Zone • Assign Workers',
+    title: 'Sanitary Inspector',
+    subtitle: 'Municipal Corporation Zone • Assign Workers',
     badge: 'Tier 3 • Zone SI',
     color: 'border-sky-200 bg-sky-50/70 hover:bg-sky-100/80 text-sky-950',
     iconBg: 'bg-sky-600 text-white',
@@ -44,7 +44,7 @@ const PRIMARY_DEMO_ROLES = [
   },
   {
     demoKey: 'worker_dindigul',
-    title: 'Sanitation Worker (Dindigul)',
+    title: 'Sanitation Worker',
     subtitle: 'View tasks, get map directions & upload After photo',
     badge: 'Tier 4 • Field Staff',
     color: 'border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-amber-950',
@@ -53,8 +53,8 @@ const PRIMARY_DEMO_ROLES = [
   },
   {
     demoKey: 'district_dindigul',
-    title: 'District Admin (Dindigul)',
-    subtitle: 'District Collectorate • Monitor all Dindigul EOs & SIs',
+    title: 'District Admin',
+    subtitle: 'District Collectorate • Monitor all District EOs & SIs',
     badge: 'Tier 2 • District',
     color: 'border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-950',
     iconBg: 'bg-indigo-600 text-white',
