@@ -156,7 +156,64 @@ router.post('/district-admins', authenticate, requireRole('STATE_ADMIN'), (req, 
   });
 });
 
-// State Super Admin: revoke a custom-created District Admin account
+// State Super Admin: update an existing District Admin account
+router.patch('/district-admins/:id', authenticate, requireRole('STATE_ADMIN'), (req, res) => {
+  const targetId = Number(req.params.id);
+  const target = db
+    .prepare(`SELECT * FROM users WHERE id = ? AND role = 'DISTRICT_ADMIN'`)
+    .get(targetId);
+
+  if (!target) {
+    return res.status(404).json({ error: 'District Admin account not found' });
+  }
+
+  const { name, email, password, district, collectorateName, phone } = req.body || {};
+  const nextName = name !== undefined ? String(name).trim() : target.name;
+  const nextEmail = email !== undefined ? String(email).trim().toLowerCase() : target.email;
+  const nextDistrict = district !== undefined ? String(district).trim() : target.district;
+  const nextOffice =
+    collectorateName !== undefined
+      ? String(collectorateName).trim() || `${nextDistrict} District Collectorate`
+      : target.zoneName;
+  const nextPhone = phone !== undefined ? String(phone).trim() : target.phone || '';
+
+  if (!nextName || !nextEmail || !nextDistrict) {
+    return res.status(400).json({ error: 'Name, District, and Email are required' });
+  }
+
+  const duplicate = db
+    .prepare('SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?')
+    .get(nextEmail, targetId);
+  if (duplicate) {
+    return res.status(409).json({ error: 'Another account already uses this email' });
+  }
+
+  if (password && String(password).trim().length > 0) {
+    if (String(password).trim().length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters' });
+    }
+    const nextHash = bcrypt.hashSync(String(password).trim(), 8);
+    db.prepare(
+      `UPDATE users
+       SET name = ?, email = ?, passwordHash = ?, district = ?, zoneName = ?, phone = ?
+       WHERE id = ?`
+    ).run(nextName, nextEmail, nextHash, nextDistrict, nextOffice, nextPhone, targetId);
+  } else {
+    db.prepare(
+      `UPDATE users
+       SET name = ?, email = ?, district = ?, zoneName = ?, phone = ?
+       WHERE id = ?`
+    ).run(nextName, nextEmail, nextDistrict, nextOffice, nextPhone, targetId);
+  }
+
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
+  res.json({
+    message: `Updated District Admin ${updated.name}`,
+    districtAdmin: sanitizeUser(updated),
+  });
+});
+
+// State Super Admin: remove a custom-created District Admin account
 router.delete('/district-admins/:id', authenticate, requireRole('STATE_ADMIN'), (req, res) => {
   const targetId = Number(req.params.id);
   const target = db
