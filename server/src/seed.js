@@ -27,7 +27,7 @@ function ensureSampleImages() {
       accent: '#f59e0b',
       badge: 'BEFORE CLEANING • LIVE CAPTURE',
       title: 'Roadside Illegal Dumping',
-      subtitle: 'Mixed garbage bags & debris dumped near junction',
+      subtitle: 'Mixed garbage bags &amp; debris dumped near junction',
       icon: '⚠️',
     },
     {
@@ -36,7 +36,7 @@ function ensureSampleImages() {
       accent: '#a855f7',
       badge: 'BEFORE CLEANING • LIVE CAPTURE',
       title: 'Plastic Waste Accumulation',
-      subtitle: 'Single-use plastics & packaging clogging drain edge',
+      subtitle: 'Single-use plastics &amp; packaging clogging drain edge',
       icon: '🧴',
     },
     {
@@ -44,16 +44,15 @@ function ensureSampleImages() {
       bg: '#064e3b',
       accent: '#10b981',
       badge: 'AFTER CLEANING • GPS VERIFIED',
-      title: 'Area Cleaned & Sanitized',
-      subtitle: 'Waste cleared, street swept & disinfected with lime',
+      title: 'Area Cleaned &amp; Sanitized',
+      subtitle: 'Waste cleared, street swept &amp; disinfected with lime',
       icon: '✅',
     },
   ];
 
   for (const s of samples) {
     const filePath = path.join(uploadsDir, s.file);
-    if (!fs.existsSync(filePath)) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="${s.bg}"/>
@@ -69,8 +68,7 @@ function ensureSampleImages() {
   <text x="400" y="335" font-family="Arial, sans-serif" font-size="18" fill="#cbd5e1" text-anchor="middle">${s.subtitle}</text>
   <text x="400" y="430" font-family="Arial, sans-serif" font-size="14" fill="#94a3b8" text-anchor="middle">Tamil Nadu Smart Sanitation Geo-Evidence Record</text>
 </svg>`;
-      fs.writeFileSync(filePath, svg, 'utf8');
-    }
+    fs.writeFileSync(filePath, svg, 'utf8');
   }
 }
 

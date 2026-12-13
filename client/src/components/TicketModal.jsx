@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiFetch, assetUrl } from '../api';
+import { formatDateTime } from '../utils/notify';
 
 const STATUS_BADGE = {
   Pending: 'bg-red-100 text-red-800 border-red-200',
@@ -176,9 +177,21 @@ export default function TicketModal({
                 </span>
               </p>
               <p className="text-slate-500 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                Reported: {new Date(report.createdAt).toLocaleString()}
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                Reported: {formatDateTime(report.createdAt)}
               </p>
+              {report.assignedAt && (
+                <p className="text-amber-700 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  Assigned: {formatDateTime(report.assignedAt)}
+                </p>
+              )}
+              {report.resolvedAt && (
+                <p className="text-emerald-700 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  Solved: {formatDateTime(report.resolvedAt)}
+                </p>
+              )}
             </div>
           </div>
 
