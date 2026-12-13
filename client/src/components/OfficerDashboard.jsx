@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, assetUrl } from '../api';
 import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
+import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
@@ -36,8 +37,7 @@ const STATUS_BADGE = {
 };
 
 function getInitialOfficerTab() {
-  const q = window.location.hash.split('?')[1] || '';
-  return new URLSearchParams(q).get('tab') || 'map';
+  return getHashTab('map');
 }
 
 export default function OfficerDashboard({ user }) {
@@ -65,11 +65,47 @@ export default function OfficerDashboard({ user }) {
     }
   }
 
+  const lastReportRef = useRef(null);
+  const lastResolveRef = useRef(null);
+
+  function openInspectModal(r) {
+    lastReportRef.current = r;
+    setSelectedReport(r);
+    pushModalHash('inspect');
+  }
+
+  function closeInspectModal() {
+    setSelectedReport(null);
+    popModalHash('inspect');
+  }
+
+  function openResolveModal(r) {
+    lastResolveRef.current = r;
+    setSelectedReport(null);
+    setResolveTarget(r);
+    pushModalHash('resolve');
+  }
+
+  function closeResolveModal() {
+    setResolveTarget(null);
+    popModalHash('resolve');
+  }
+
   useEffect(() => {
     function syncTabFromHash() {
-      const q = window.location.hash.split('?')[1] || '';
-      const t = new URLSearchParams(q).get('tab');
-      if (t) setActiveTabState(t);
+      const t = getHashTab('map');
+      setActiveTabState(t);
+      const m = getHashModal();
+      if (m === 'inspect' && lastReportRef.current) {
+        setSelectedReport(lastReportRef.current);
+        setResolveTarget(null);
+      } else if (m === 'resolve' && lastResolveRef.current) {
+        setResolveTarget(lastResolveRef.current);
+        setSelectedReport(null);
+      } else {
+        setSelectedReport(null);
+        setResolveTarget(null);
+      }
     }
     window.addEventListener('popstate', syncTabFromHash);
     window.addEventListener('hashchange', syncTabFromHash);
@@ -819,7 +855,7 @@ export default function OfficerDashboard({ user }) {
           showBins={showBins}
           center={mapCenter}
           selectedDistrict={selectedDistrict}
-          onSelectReport={(r) => setSelectedReport(r)}
+          onSelectReport={(r) => openInspectModal(r)}
         />
       )}
 
@@ -840,7 +876,7 @@ export default function OfficerDashboard({ user }) {
                     <img
                       src={assetUrl(r.beforePhotoUrl)}
                       alt={r.category}
-                      onClick={() => setSelectedReport(r)}
+                      onClick={() => openInspectModal(r)}
                       className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0"
                     />
                     <div className="min-w-0 flex-1 space-y-1">
@@ -921,7 +957,7 @@ export default function OfficerDashboard({ user }) {
                       {isStateAdmin ? 'Assign Collectorate' : 'Assign'}
                     </button>
                     <button
-                      onClick={() => setSelectedReport(r)}
+                      onClick={() => openInspectModal(r)}
                       className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
                     >
                       Inspect
@@ -991,7 +1027,7 @@ export default function OfficerDashboard({ user }) {
                       Cleaned by {r.assignedWorkerName || 'Worker'} ({r.resolvedDistanceMeters ?? 0}m GPS proof)
                     </span>
                     <button
-                      onClick={() => setSelectedReport(r)}
+                      onClick={() => openInspectModal(r)}
                       className="text-teal-700 font-semibold hover:underline shrink-0 ml-2"
                     >
                       View Before/After
@@ -1200,7 +1236,7 @@ export default function OfficerDashboard({ user }) {
                   {analytics.matchingReports.map((r) => (
                     <div
                       key={r.id}
-                      onClick={() => setSelectedReport(r)}
+                      onClick={() => openInspectModal(r)}
                       className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/80 cursor-pointer flex items-center justify-between gap-3 text-xs transition"
                     >
                       <div className="min-w-0 space-y-0.5">
@@ -1958,20 +1994,18 @@ export default function OfficerDashboard({ user }) {
         user={user}
         workers={workers}
         districtAdmins={districtAdmins}
-        onClose={() => setSelectedReport(null)}
+        onClose={closeInspectModal}
         onUpdated={(updated) => {
+          lastReportRef.current = updated;
           setSelectedReport(updated);
           loadAll();
         }}
-        onOpenResolve={(r) => {
-          setSelectedReport(null);
-          setResolveTarget(r);
-        }}
+        onOpenResolve={(r) => openResolveModal(r)}
       />
 
       <ResolveModal
         report={resolveTarget}
-        onClose={() => setResolveTarget(null)}
+        onClose={closeResolveModal}
         onResolved={(_, msg) => {
           setToast(msg);
           loadAll();

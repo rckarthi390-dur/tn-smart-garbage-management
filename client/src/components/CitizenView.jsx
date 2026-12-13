@@ -24,6 +24,7 @@ import {
   requestMobileNotificationPermission,
   sendMobileNotification,
 } from '../utils/notify';
+import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
 import ReportModal from './ReportModal';
 import TicketModal from './TicketModal';
@@ -38,13 +39,13 @@ const NOTIF_STORAGE_KEY = 'tn_clean_citizen_notifications';
 const STATUS_CACHE_KEY = 'tn_clean_citizen_status_cache';
 
 function getInitialCitizenFilter() {
-  const q = window.location.hash.split('?')[1] || '';
-  return new URLSearchParams(q).get('tab') || 'All';
+  return getHashTab('All');
 }
 
 export default function CitizenView({ user }) {
   // 'All' | 'Pending' | 'Assigned' | 'Resolved' | 'map'
   const [activeFilter, setActiveFilterState] = useState(getInitialCitizenFilter);
+  const lastTicketRef = useRef(null);
 
   function setActiveFilter(nextTab) {
     setActiveFilterState(nextTab);
@@ -55,11 +56,41 @@ export default function CitizenView({ user }) {
     }
   }
 
+  function openReportModal() {
+    setReportModalOpen(true);
+    pushModalHash('report');
+  }
+
+  function closeReportModal() {
+    setReportModalOpen(false);
+    popModalHash('report');
+  }
+
+  function openTicketInspect(r) {
+    lastTicketRef.current = r;
+    setSelectedTicket(r);
+    pushModalHash('inspect');
+  }
+
+  function closeTicketInspect() {
+    setSelectedTicket(null);
+    popModalHash('inspect');
+  }
+
   useEffect(() => {
     function syncFromHash() {
-      const q = window.location.hash.split('?')[1] || '';
-      const t = new URLSearchParams(q).get('tab');
-      if (t) setActiveFilterState(t);
+      setActiveFilterState(getHashTab('All'));
+      const m = getHashModal();
+      if (m === 'report') {
+        setReportModalOpen(true);
+        setSelectedTicket(null);
+      } else if (m === 'inspect' && lastTicketRef.current) {
+        setSelectedTicket(lastTicketRef.current);
+        setReportModalOpen(false);
+      } else {
+        setReportModalOpen(false);
+        setSelectedTicket(null);
+      }
     }
     window.addEventListener('popstate', syncFromHash);
     window.addEventListener('hashchange', syncFromHash);
@@ -291,7 +322,7 @@ export default function CitizenView({ user }) {
           )}
 
           <button
-            onClick={() => setReportModalOpen(true)}
+            onClick={openReportModal}
             className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white hover:bg-emerald-50 text-teal-900 font-extrabold text-sm shadow-lg transition active:scale-[0.98]"
           >
             <Camera className="w-5 h-5 text-teal-700" />
@@ -492,7 +523,7 @@ export default function CitizenView({ user }) {
           zonesGeoJson={zonesGeoJson}
           center={mapCenter}
           selectedDistrict={selectedDistrict}
-          onSelectReport={(r) => setSelectedTicket(r)}
+          onSelectReport={(r) => openTicketInspect(r)}
         />
       ) : filteredReports.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
@@ -500,7 +531,7 @@ export default function CitizenView({ user }) {
             No {activeFilter === 'All' ? '' : activeFilter.toLowerCase()} reports found right now.
           </p>
           <button
-            onClick={() => setReportModalOpen(true)}
+            onClick={openReportModal}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold"
           >
             <Camera className="w-4 h-4" /> Submit a Garbage Report
@@ -511,7 +542,7 @@ export default function CitizenView({ user }) {
           {filteredReports.map((r) => (
             <div
               key={r.id}
-              onClick={() => setSelectedTicket(r)}
+              onClick={() => openTicketInspect(r)}
               className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden cursor-pointer hover:shadow-md transition flex flex-col h-full"
             >
               {/* Uniform 2-Column Photo Header */}
@@ -623,7 +654,7 @@ export default function CitizenView({ user }) {
       <ReportModal
         isOpen={reportModalOpen}
         user={user}
-        onClose={() => setReportModalOpen(false)}
+        onClose={closeReportModal}
         onSubmitted={(res) => {
           if (res?.report) {
             pushNotification({
@@ -644,8 +675,9 @@ export default function CitizenView({ user }) {
       <TicketModal
         report={selectedTicket}
         user={user}
-        onClose={() => setSelectedTicket(null)}
+        onClose={closeTicketInspect}
         onUpdated={(updated) => {
+          lastTicketRef.current = updated;
           setSelectedTicket(updated);
           loadData();
         }}

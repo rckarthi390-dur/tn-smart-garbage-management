@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -9,19 +9,21 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { apiFetch, assetUrl } from '../api';
+import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
 
 function getInitialWorkerMode() {
-  const q = window.location.hash.split('?')[1] || '';
-  return new URLSearchParams(q).get('tab') === 'map' ? 'map' : 'list';
+  return getHashTab('list') === 'map' ? 'map' : 'list';
 }
 
 export default function WorkerView({ user }) {
   const [reports, setReports] = useState([]);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
   const [viewMode, setViewModeState] = useState(getInitialWorkerMode);
+  const lastReportRef = useRef(null);
+  const lastResolveRef = useRef(null);
 
   function setViewMode(nextMode) {
     setViewModeState(nextMode);
@@ -31,9 +33,43 @@ export default function WorkerView({ user }) {
     }
   }
 
+  function openInspect(r) {
+    lastReportRef.current = r;
+    setSelectedReport(r);
+    pushModalHash('inspect');
+  }
+
+  function closeInspect() {
+    setSelectedReport(null);
+    popModalHash('inspect');
+  }
+
+  function openResolve(r) {
+    lastResolveRef.current = r;
+    setSelectedReport(null);
+    setResolveTarget(r);
+    pushModalHash('resolve');
+  }
+
+  function closeResolve() {
+    setResolveTarget(null);
+    popModalHash('resolve');
+  }
+
   useEffect(() => {
     function syncMode() {
       setViewModeState(getInitialWorkerMode());
+      const m = getHashModal();
+      if (m === 'inspect' && lastReportRef.current) {
+        setSelectedReport(lastReportRef.current);
+        setResolveTarget(null);
+      } else if (m === 'resolve' && lastResolveRef.current) {
+        setResolveTarget(lastResolveRef.current);
+        setSelectedReport(null);
+      } else {
+        setSelectedReport(null);
+        setResolveTarget(null);
+      }
     }
     window.addEventListener('popstate', syncMode);
     window.addEventListener('hashchange', syncMode);
@@ -133,7 +169,7 @@ export default function WorkerView({ user }) {
           reports={reports}
           zonesGeoJson={zonesGeoJson}
           center={mapCenter}
-          onSelectReport={(r) => setSelectedReport(r)}
+          onSelectReport={(r) => openInspect(r)}
         />
       ) : (
         <div className="space-y-4">
@@ -150,7 +186,7 @@ export default function WorkerView({ user }) {
                 <img
                   src={assetUrl(r.beforePhotoUrl)}
                   alt={r.category}
-                  onClick={() => setSelectedReport(r)}
+                  onClick={() => openInspect(r)}
                   className="w-full sm:w-48 h-44 sm:h-auto object-cover cursor-pointer"
                 />
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3">
@@ -192,7 +228,7 @@ export default function WorkerView({ user }) {
                       OSM Map
                     </a>
                     <button
-                      onClick={() => setResolveTarget(r)}
+                      onClick={() => openResolve(r)}
                       className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
                     >
                       <Camera className="w-3.5 h-3.5" />
@@ -214,7 +250,7 @@ export default function WorkerView({ user }) {
                 {completedTasks.map((r) => (
                   <div
                     key={r.id}
-                    onClick={() => setSelectedReport(r)}
+                    onClick={() => openInspect(r)}
                     className="bg-white rounded-xl border border-emerald-200 p-3 flex items-center gap-3 cursor-pointer hover:bg-emerald-50/40"
                   >
                     <img
@@ -244,16 +280,13 @@ export default function WorkerView({ user }) {
       <TicketModal
         report={selectedReport}
         user={user}
-        onClose={() => setSelectedReport(null)}
-        onOpenResolve={(r) => {
-          setSelectedReport(null);
-          setResolveTarget(r);
-        }}
+        onClose={closeInspect}
+        onOpenResolve={(r) => openResolve(r)}
       />
 
       <ResolveModal
         report={resolveTarget}
-        onClose={() => setResolveTarget(null)}
+        onClose={closeResolve}
         onResolved={(_, msg) => {
           setToast(msg);
           loadTasks();
