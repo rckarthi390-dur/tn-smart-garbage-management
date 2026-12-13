@@ -854,20 +854,47 @@ function seedDatabase({ force = false } = {}) {
       upvotes: 3,
       createdAtIso: '2026-11-28T16:00:00.000Z',
     },
+    {
+      ticketCode: 'TN-DGL-2026-017',
+      category: 'Overflowing Bin',
+      description: 'Market corner waste bin overflowing near Batlagundu Old Bus Stand.',
+      status: 'Pending',
+      lat: 10.1658,
+      lng: 77.7592,
+      areaName: 'Batlagundu Bus Stand, Nilakkottai Taluk',
+      address: 'Batlagundu, Nilakkottai, Dindigul, Tamil Nadu, 624211, India',
+      district: 'Dindigul',
+      zoneId: 'dgl-vp-batlagundu-old-batlagundu',
+      zoneName: 'Old Batlagundu Village Panchayat (பழைய வத்தலகுண்டு)',
+      panchayatUnion: 'Batlagundu Panchayat Union (வத்தலகுண்டு)',
+      localBodyType: 'Village Panchayat (கிராம ஊராட்சி)',
+      routingMethod: 'dindigul-panchayat-directory',
+      hq: { lat: 10.165, lng: 77.758 },
+      beforePhotoUrl: '/uploads/sample-before-bin.svg',
+      reportedByKey: 'citizen',
+      reportedByName: 'M. Kavitha',
+      officerKey: null,
+      upvotes: 2,
+      hoursAgo: 4,
+    },
   ];
 
   const insertReport = db.prepare(`
     INSERT INTO reports (
       ticketCode, category, severityScore, description, status, lat, lng, address, areaName,
-      district, zoneId, zoneName, localBodyType, routingMethod, distanceToZoneHqMeters,
+      district, zoneId, zoneName, panchayatUnion, localBodyType, routingMethod, distanceToZoneHqMeters,
       beforePhotoUrl, afterPhotoUrl, reportedByUserId, reportedByName,
       assignedOfficerId, assignedWorkerId, assignedAt, resolvedAt,
       resolvedLat, resolvedLng, resolvedDistanceMeters, workerNotes, upvotes, createdAt
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   for (const r of sampleReports) {
-    const zone = zoneMap[r.zoneId];
+    const zone = zoneMap[r.zoneId] || {
+      name: r.zoneName,
+      localBodyType: r.localBodyType || 'Village Panchayat',
+      hq: r.hq || { lat: r.lat, lng: r.lng },
+    };
     const distHq = distanceMeters(r.lat, r.lng, zone.hq.lat, zone.hq.lng);
     const createdDate = r.createdAtIso
       ? new Date(r.createdAtIso)
@@ -895,8 +922,9 @@ function seedDatabase({ force = false } = {}) {
       r.district,
       r.zoneId,
       zone.name,
+      r.panchayatUnion || null,
       zone.localBodyType,
-      'polygon-geofence',
+      r.routingMethod || 'polygon-geofence',
       distHq,
       r.beforePhotoUrl,
       r.afterPhotoUrl || null,

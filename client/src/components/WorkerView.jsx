@@ -17,9 +17,9 @@ import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
 
 function getInitialWorkerMode() {
-  const t = getHashTab('list');
-  if (t === 'map' || t === 'panchayats') return t;
-  return 'list';
+  const t = getHashTab('map');
+  if (t === 'list' || t === 'panchayats') return t;
+  return 'map';
 }
 
 export default function WorkerView({ user }) {
@@ -31,6 +31,7 @@ export default function WorkerView({ user }) {
 
   const [reports, setReports] = useState([]);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
+  const [showZones, setShowZones] = useState(true);
   const [viewMode, setViewModeState] = useState(getInitialWorkerMode);
   const lastReportRef = useRef(null);
   const lastResolveRef = useRef(null);
@@ -264,20 +265,20 @@ export default function WorkerView({ user }) {
 
           <div className="inline-flex p-1 rounded-xl bg-slate-100">
             <button
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
-                viewMode === 'list' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" /> Tasks ({reports.length})
-            </button>
-            <button
               onClick={() => setViewMode('map')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
                 viewMode === 'map' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" /> Map
+            </button>
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
+                viewMode === 'list' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" /> Tasks ({reports.length})
             </button>
             {isDindigulWorker && (
               <button
@@ -347,14 +348,39 @@ export default function WorkerView({ user }) {
       )}
 
       {viewMode === 'map' ? (
-        <TamilNaduMap
-          reports={reports}
-          zonesGeoJson={zonesGeoJson}
-          center={mapCenter}
-          lockedBounds={lockedZoneBounds}
-          lockedMinZoom={11}
-          onSelectReport={(r) => openInspect(r)}
-        />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-sm text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-800">
+                Showing Map &amp; Reports Only For:{' '}
+                <span className="text-amber-800">{activeWorkerZoneLabel}</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                {reports.length} report(s)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowZones((s) => !s)}
+              className={`px-3 py-1 rounded-xl font-semibold border transition ${
+                showZones
+                  ? 'bg-sky-50 border-sky-300 text-sky-800'
+                  : 'bg-white border-slate-200 text-slate-600'
+              }`}
+            >
+              GeoJSON Boundary: {showZones ? 'On' : 'Off'}
+            </button>
+          </div>
+          <TamilNaduMap
+            reports={reports}
+            zonesGeoJson={zonesGeoJson}
+            showZones={showZones}
+            center={mapCenter}
+            lockedBounds={lockedZoneBounds}
+            lockedMinZoom={11}
+            onSelectReport={(r) => openInspect(r)}
+          />
+        </div>
       ) : viewMode === 'panchayats' && isDindigulWorker ? (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -453,7 +479,7 @@ export default function WorkerView({ user }) {
                               selectWorkerPanchayat(
                                 vpZoneId,
                                 `${vp.en} Village Panchayat (${vp.ta})`,
-                                'list'
+                                'map'
                               )
                             }
                             className={`text-left px-2.5 py-2 rounded-xl border text-xs transition ${
