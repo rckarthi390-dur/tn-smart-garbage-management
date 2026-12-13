@@ -24,6 +24,7 @@ export default function WorkerView({ user }) {
   const isDindigulWorker = String(user.district || '').toLowerCase() === 'dindigul';
   const [selectedZoneId, setSelectedZoneId] = useState('__assigned__');
   const [dindigulBlocks, setDindigulBlocks] = useState([]);
+  const [dindigulTownPanchayats, setDindigulTownPanchayats] = useState([]);
 
   const [reports, setReports] = useState([]);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
@@ -116,6 +117,7 @@ export default function WorkerView({ user }) {
       setReports(repRes.reports || []);
       setZonesGeoJson(zoneRes);
       setDindigulBlocks(dglPanRes.blocks || []);
+      setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -153,14 +155,14 @@ export default function WorkerView({ user }) {
     }
     if (selectedZoneId === 'dgl-corp-central') return 'Dindigul Corporation Central Zone';
     if (selectedZoneId === 'dgl-corp-north') return 'Dindigul Corporation North Zone';
-    if (selectedZoneId === 'dgl-tp-chinnalapatti') return 'Chinnalapatti Town Panchayat';
-    if (selectedZoneId === 'dgl-tp-thadikombu') return 'Thadikombu Town Panchayat';
+    const tp = dindigulTownPanchayats.find((t) => t.zoneId === selectedZoneId);
+    if (tp) return tp.name;
     const blk = dindigulBlocks.find((b) => b.blockId === selectedZoneId);
     if (blk) return `${blk.en} Panchayat Union (${blk.ta})`;
     const vp = dindigulVillageOptions.find((v) => v.zoneId === selectedZoneId);
     if (vp) return vp.name;
     return zonesGeoJson?.features?.[0]?.properties?.name || user.zoneName;
-  }, [isDindigulWorker, selectedZoneId, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
+  }, [isDindigulWorker, selectedZoneId, dindigulTownPanchayats, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
 
   function selectWorkerPanchayat(zoneId, label, switchToMode = null) {
     setSelectedZoneId(zoneId);
@@ -239,12 +241,19 @@ export default function WorkerView({ user }) {
                 className="bg-transparent text-xs font-semibold text-amber-950 focus:outline-none max-w-[200px]"
               >
                 <option value="__assigned__">My Assigned Tasks ({user.zoneName})</option>
-                <optgroup label="Corporation &amp; Town Panchayats">
+                <optgroup label="Dindigul Corporation">
                   <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
                   <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
-                  <option value="dgl-tp-chinnalapatti">Chinnalapatti Town Panchayat</option>
-                  <option value="dgl-tp-thadikombu">Thadikombu Town Panchayat</option>
                 </optgroup>
+                {dindigulTownPanchayats.length > 0 && (
+                  <optgroup label="Dindigul 23 Town Panchayats (பேரூராட்சிகள்)">
+                    {dindigulTownPanchayats.map((tp) => (
+                      <option key={tp.zoneId} value={tp.zoneId}>
+                        {tp.en} ({tp.ta}) — {tp.taluk}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 {dindigulBlocks.length > 0 && (
                   <optgroup label="Dindigul 14 Panchayat Unions (Blocks)">
                     {dindigulBlocks.map((b) => (

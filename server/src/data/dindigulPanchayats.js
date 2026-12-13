@@ -579,4 +579,53 @@ const DINDIGUL_BLOCKS = [
   },
 ];
 
-module.exports = { DINDIGUL_BLOCKS };
+function makeTpPolygon(lat, lng, dLat = 0.018, dLng = 0.022) {
+  return {
+    type: 'Polygon',
+    coordinates: [[
+      [Number((lng - dLng).toFixed(4)), Number((lat - dLat).toFixed(4))],
+      [Number((lng + dLng).toFixed(4)), Number((lat - dLat).toFixed(4))],
+      [Number((lng + dLng).toFixed(4)), Number((lat + dLat).toFixed(4))],
+      [Number((lng - dLng).toFixed(4)), Number((lat + dLat).toFixed(4))],
+      [Number((lng - dLng).toFixed(4)), Number((lat - dLat).toFixed(4))],
+    ]],
+  };
+}
+
+// Official 23 Active Town Panchayats (பேரூராட்சிகள்) in Dindigul District
+const DINDIGUL_TOWN_PANCHAYATS = [
+  { zoneId: 'dgl-tp-agaram', en: 'Agaram', ta: 'அகரம்', taluk: 'Dindigul', color: '#f97316', hq: { lat: 10.445, lng: 77.938 } },
+  { zoneId: 'dgl-tp-ammainaickanur', en: 'Ammainaickanur', ta: 'அம்மைநாயக்கனூர்', taluk: 'Nilakottai', aliases: ['ammainayakanur'], color: '#ea580c', hq: { lat: 10.167, lng: 77.913 } },
+  { zoneId: 'dgl-tp-ayakudi', en: 'Ayakudi', ta: 'ஆயகுடி', taluk: 'Palani', color: '#0ea5e9', hq: { lat: 10.450, lng: 77.552 } },
+  { zoneId: 'dgl-tp-ayyalur', en: 'Ayyalur', ta: 'அய்யலூர்', taluk: 'Vedasandur', color: '#14b8a6', hq: { lat: 10.485, lng: 78.157 } },
+  { zoneId: 'dgl-tp-ayyampalayam', en: 'Ayyampalayam', ta: 'அய்யம்பாளையம்', taluk: 'Athoor', color: '#8b5cf6', hq: { lat: 10.238, lng: 77.720 } },
+  { zoneId: 'dgl-tp-balasamudram', en: 'Balasamudram', ta: 'பாலசமுத்திரம்', taluk: 'Palani', color: '#10b981', hq: { lat: 10.391, lng: 77.503 } },
+  { zoneId: 'dgl-tp-batlagundu', en: 'Batlagundu', ta: 'வத்தலகுண்டு', taluk: 'Nilakottai', aliases: ['vattalkundu', 'vathalagundu'], color: '#f59e0b', hq: { lat: 10.164, lng: 77.759 } },
+  { zoneId: 'dgl-tp-chinnalapatti', en: 'Chinnalapatti', ta: 'சின்னாளப்பட்டி', taluk: 'Athoor', color: '#f97316', hq: { lat: 10.273, lng: 77.924 } },
+  { zoneId: 'dgl-tp-eriodu', en: 'Eriodu', ta: 'எரியோடு', taluk: 'Vedasandur', aliases: ['eriyodu'], color: '#6366f1', hq: { lat: 10.533, lng: 78.067 } },
+  { zoneId: 'dgl-tp-kannivadi', en: 'Kannivadi', ta: 'கன்னிவாடி', taluk: 'Dindigul West', color: '#0d9488', hq: { lat: 10.379, lng: 77.830 } },
+  { zoneId: 'dgl-tp-keeranur', en: 'Keeranur', ta: 'கீரனூர்', taluk: 'Palani', color: '#7c3aed', hq: { lat: 10.614, lng: 77.502 } },
+  { zoneId: 'dgl-tp-natham', en: 'Natham', ta: 'நத்தம்', taluk: 'Natham', color: '#d97706', hq: { lat: 10.228, lng: 78.232 } },
+  { zoneId: 'dgl-tp-neikkarapatti', en: 'Neikkarapatti', ta: 'நெய்க்காரப்பட்டி', taluk: 'Palani', color: '#ec4899', hq: { lat: 10.465, lng: 77.443 } },
+  { zoneId: 'dgl-tp-nilakottai', en: 'Nilakottai', ta: 'நிலக்கோட்டை', taluk: 'Nilakottai', aliases: ['nilakkottai'], color: '#e11d48', hq: { lat: 10.162, lng: 77.852 } },
+  { zoneId: 'dgl-tp-palayam', en: 'Palayam', ta: 'பாளையம்', taluk: 'Vedasandur', color: '#0284c7', hq: { lat: 10.726, lng: 78.136 } },
+  { zoneId: 'dgl-tp-pannaikadu', en: 'Pannaikadu', ta: 'பண்ணைக்காடு', taluk: 'Kodaikanal', color: '#059669', hq: { lat: 10.279, lng: 77.629 } },
+  { zoneId: 'dgl-tp-pattiveeranpatti', en: 'Pattiveeranpatti', ta: 'பட்டிவீரன்பட்டி', taluk: 'Nilakottai', aliases: ['pattiveeran patti', 'patti veeranpatti'], color: '#ea580c', hq: { lat: 10.211, lng: 77.764 } },
+  { zoneId: 'dgl-tp-sevugampatti', en: 'Sevugampatti', ta: 'சேவுகம்பட்டி', taluk: 'Nilakottai', color: '#2563eb', hq: { lat: 10.191, lng: 77.785 } },
+  { zoneId: 'dgl-tp-sithayankottai', en: 'Sithayankottai', ta: 'சித்தையன்கோட்டை', taluk: 'Athoor', aliases: ['chithayankottai'], color: '#0ea5e9', hq: { lat: 10.269, lng: 77.832 } },
+  { zoneId: 'dgl-tp-sriramapuram', en: 'Sriramapuram', ta: 'ஸ்ரீராமபுரம்', taluk: 'Vedasandur', aliases: ['sri ramapuram'], color: '#14b8a6', hq: { lat: 10.518, lng: 77.970 } },
+  { zoneId: 'dgl-tp-thadikombu', en: 'Thadikombu', ta: 'தாடிக்கொம்பு', taluk: 'Dindigul', color: '#14b8a6', hq: { lat: 10.418, lng: 77.943 } },
+  { zoneId: 'dgl-tp-vadamadurai', en: 'Vadamadurai', ta: 'வடமதுரை', taluk: 'Vedasandur', color: '#0284c7', hq: { lat: 10.462, lng: 78.082 } },
+  { zoneId: 'dgl-tp-vedasandur', en: 'Vedasandur', ta: 'வேடசந்தூர்', taluk: 'Vedasandur', color: '#059669', hq: { lat: 10.532, lng: 77.948 } },
+].map((tp) => ({
+  ...tp,
+  name: `${tp.en} Town Panchayat (${tp.ta})`,
+  shortName: `${tp.en} TP`,
+  district: 'Dindigul',
+  localBodyType: 'Town Panchayat (பேரூராட்சி)',
+  officerTitle: 'Executive Officer (EO)',
+  wardRange: `${tp.en} Town Panchayat (${tp.ta}) • ${tp.taluk} Taluk`,
+  geometry: makeTpPolygon(tp.hq.lat, tp.hq.lng),
+}));
+
+module.exports = { DINDIGUL_BLOCKS, DINDIGUL_TOWN_PANCHAYATS };

@@ -1,6 +1,6 @@
 // Tamil Nadu Districts & GeoJSON Administrative Zone Polygons
 // Coordinates use GeoJSON standard [longitude, latitude]
-const { DINDIGUL_BLOCKS } = require('./dindigulPanchayats');
+const { DINDIGUL_BLOCKS, DINDIGUL_TOWN_PANCHAYATS } = require('./dindigulPanchayats');
 
 const TN_DISTRICTS = [
   {
@@ -276,6 +276,26 @@ function getZonesFeatureCollection(districtFilter = null, zoneIdFilter = null) {
   }));
 
   if (districtFilter && districtFilter.toLowerCase() === 'dindigul') {
+    const existingIds = new Set(features.map((f) => f.properties.zoneId));
+    for (const tp of DINDIGUL_TOWN_PANCHAYATS) {
+      if (existingIds.has(tp.zoneId)) continue;
+      features.push({
+        type: 'Feature',
+        properties: {
+          zoneId: tp.zoneId,
+          name: tp.name,
+          shortName: tp.shortName,
+          district: 'Dindigul',
+          localBodyType: tp.localBodyType,
+          officerTitle: tp.officerTitle,
+          wardRange: tp.wardRange,
+          color: tp.color,
+          hq: tp.hq,
+          isTownPanchayat: true,
+        },
+        geometry: tp.geometry,
+      });
+    }
     for (const blk of DINDIGUL_BLOCKS) {
       features.push({
         type: 'Feature',

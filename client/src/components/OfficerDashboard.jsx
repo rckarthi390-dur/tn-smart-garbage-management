@@ -130,6 +130,7 @@ export default function OfficerDashboard({ user }) {
   const [districtAdmins, setDistrictAdmins] = useState([]);
   const [zoneOfficers, setZoneOfficers] = useState([]);
   const [dindigulBlocks, setDindigulBlocks] = useState([]);
+  const [dindigulTownPanchayats, setDindigulTownPanchayats] = useState([]);
   const [panchayatSearch, setPanchayatSearch] = useState('');
   const [selectedBlockFilter, setSelectedBlockFilter] = useState('All');
   const [notifications, setNotifications] = useState([]);
@@ -301,6 +302,7 @@ export default function OfficerDashboard({ user }) {
       setZoneOfficers(zoRes.zoneOfficers || []);
       setZoneWorkers(eoWrkRes.workers || []);
       setDindigulBlocks(dglPanRes.blocks || []);
+      setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
     } catch (err) {
       console.error(err);
       setTimeout(() => {
@@ -448,14 +450,14 @@ export default function OfficerDashboard({ user }) {
     if (!isDindigulZoneOfficer) return user.zoneName;
     if (eoSelectedZoneId === 'dgl-corp-central') return 'Dindigul Corporation Central Zone';
     if (eoSelectedZoneId === 'dgl-corp-north') return 'Dindigul Corporation North Zone';
-    if (eoSelectedZoneId === 'dgl-tp-chinnalapatti') return 'Chinnalapatti Town Panchayat';
-    if (eoSelectedZoneId === 'dgl-tp-thadikombu') return 'Thadikombu Town Panchayat';
+    const tp = dindigulTownPanchayats.find((t) => t.zoneId === eoSelectedZoneId);
+    if (tp) return tp.name;
     const blk = dindigulBlocks.find((b) => b.blockId === eoSelectedZoneId);
     if (blk) return `${blk.en} Panchayat Union (${blk.ta})`;
     const vp = dindigulVillageOptions.find((v) => v.zoneId === eoSelectedZoneId);
     if (vp) return vp.name;
     return zonesGeoJson?.features?.[0]?.properties?.name || user.zoneName;
-  }, [isDindigulZoneOfficer, eoSelectedZoneId, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
+  }, [isDindigulZoneOfficer, eoSelectedZoneId, dindigulTownPanchayats, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
 
   function selectEoPanchayat(zoneId, label, switchToTab = null) {
     setEoSelectedZoneId(zoneId);
@@ -628,10 +630,11 @@ export default function OfficerDashboard({ user }) {
     try {
       const isCustom = newOfficerForm.zoneId === '__custom__';
       const chosenZone = districtZonesList.find((z) => z.zoneId === newOfficerForm.zoneId);
+      const chosenTp = dindigulTownPanchayats.find((t) => t.zoneId === newOfficerForm.zoneId);
       const chosenVillage = dindigulVillageOptions.find((v) => v.zoneId === newOfficerForm.zoneId);
       const finalZoneName = isCustom
         ? newOfficerForm.customZoneName.trim()
-        : chosenZone?.name || chosenVillage?.name || newOfficerForm.zoneName.trim();
+        : chosenZone?.name || chosenTp?.name || chosenVillage?.name || newOfficerForm.zoneName.trim();
 
       if (!finalZoneName) {
         setOfficerFormError('Please select a Zone or enter a Town Panchayat / Ward name');
@@ -877,12 +880,19 @@ export default function OfficerDashboard({ user }) {
                 }}
                 className="bg-transparent text-xs font-semibold text-orange-950 focus:outline-none max-w-[230px]"
               >
-                <optgroup label="Corporation &amp; Town Panchayats">
+                <optgroup label="Dindigul Corporation">
                   <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
                   <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
-                  <option value="dgl-tp-chinnalapatti">Chinnalapatti Town Panchayat</option>
-                  <option value="dgl-tp-thadikombu">Thadikombu Town Panchayat</option>
                 </optgroup>
+                {dindigulTownPanchayats.length > 0 && (
+                  <optgroup label="Dindigul 23 Town Panchayats (பேரூராட்சிகள்)">
+                    {dindigulTownPanchayats.map((tp) => (
+                      <option key={tp.zoneId} value={tp.zoneId}>
+                        {tp.en} ({tp.ta}) — {tp.taluk}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 {dindigulBlocks.length > 0 && (
                   <optgroup label="Dindigul 14 Panchayat Unions (Blocks)">
                     {dindigulBlocks.map((b) => (
@@ -1067,9 +1077,11 @@ export default function OfficerDashboard({ user }) {
             {[
               { id: 'dgl-corp-central', label: 'Dindigul Corp Central' },
               { id: 'dgl-corp-north', label: 'Dindigul Corp North' },
-              { id: 'dgl-tp-chinnalapatti', label: 'Chinnalapatti TP' },
-              { id: 'dgl-tp-thadikombu', label: 'Thadikombu TP' },
-              ...dindigulBlocks.map((b) => ({ id: b.blockId, label: `${b.en} (${b.ta})` })),
+              ...dindigulTownPanchayats.map((tp) => ({
+                id: tp.zoneId,
+                label: `${tp.en} TP (${tp.ta})`,
+              })),
+              ...dindigulBlocks.map((b) => ({ id: b.blockId, label: `${b.en} Block (${b.ta})` })),
             ].map((item) => (
               <button
                 key={item.id}
@@ -1160,7 +1172,7 @@ export default function OfficerDashboard({ user }) {
               }`}
             >
               <Building2 className="w-3.5 h-3.5 shrink-0" />
-              Panchayats ({dindigulVillageOptions.length || 308})
+              Panchayats ({dindigulTownPanchayats.length || 23} TP + {dindigulVillageOptions.length || 308} VP)
             </button>
           )}
           {isZoneOfficer && (
@@ -2708,10 +2720,12 @@ export default function OfficerDashboard({ user }) {
               <div>
                 <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Dindigul District — 14 Panchayat Unions &amp; {dindigulVillageOptions.length || 308} Village Panchayats</span>
+                  <span>
+                    Dindigul District — {dindigulTownPanchayats.length || 23} Town Panchayats (பேரூராட்சிகள்), 14 Blocks &amp; {dindigulVillageOptions.length || 308} Village Panchayats
+                  </span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Shows every Panchayat Union (Block), all Village Panchayats, active complaints, and the responsible Panchayat / EO for each area.
+                  Shows all {dindigulTownPanchayats.length || 23} Town Panchayats (EO), 14 Panchayat Unions (Blocks), and {dindigulVillageOptions.length || 308} Village Panchayats with responsible authority.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -2719,15 +2733,15 @@ export default function OfficerDashboard({ user }) {
                   type="text"
                   value={panchayatSearch}
                   onChange={(e) => setPanchayatSearch(e.target.value)}
-                  placeholder="Search Village / Block (EN or தமிழ்)..."
-                  className="px-3 py-2 rounded-xl border border-slate-300 text-xs w-full sm:w-56"
+                  placeholder="Search Town / Village Panchayat (EN or தமிழ்)..."
+                  className="px-3 py-2 rounded-xl border border-slate-300 text-xs w-full sm:w-64"
                 />
                 <select
                   value={selectedBlockFilter}
                   onChange={(e) => setSelectedBlockFilter(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white w-full sm:w-auto"
                 >
-                  <option value="All">All 14 Blocks</option>
+                  <option value="All">All Town Panchayats &amp; 14 Blocks</option>
                   {dindigulBlocks.map((b) => (
                     <option key={b.blockId} value={b.blockId}>
                       {b.en} ({b.ta}) — {b.panchayats.length}
@@ -2737,6 +2751,85 @@ export default function OfficerDashboard({ user }) {
               </div>
             </div>
           </div>
+
+          {dindigulTownPanchayats.length > 0 && selectedBlockFilter === 'All' && (
+            <div className="bg-white rounded-2xl border border-orange-200 p-4 sm:p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-orange-100 pb-2.5">
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900">
+                    Town Panchayats / பேரூராட்சிகள் ({dindigulTownPanchayats.length}) — Executive Officer (EO)
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Includes Pattiveeranpatti (பட்டிவீரன்பட்டி), Batlagundu (வத்தலகுண்டு), Chinnalapatti, Thadikombu, Nilakottai &amp; all 23 Dindigul Town Panchayats.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {dindigulTownPanchayats
+                  .filter((tp) => {
+                    const q = panchayatSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      tp.en.toLowerCase().includes(q) ||
+                      tp.ta.includes(panchayatSearch.trim()) ||
+                      (tp.taluk || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map((tp) => {
+                    const assignedOfficer = zoneOfficers.find(
+                      (zo) =>
+                        zo.zoneId === tp.zoneId ||
+                        (zo.zoneName || '').toLowerCase().includes(tp.en.toLowerCase())
+                    );
+                    const tpReportCount = reports.filter(
+                      (r) =>
+                        r.zoneId === tp.zoneId ||
+                        ((r.zoneName || '').toLowerCase().includes(tp.en.toLowerCase()) &&
+                          !(r.zoneName || '').toLowerCase().includes('old '))
+                    ).length;
+
+                    return (
+                      <div
+                        key={tp.zoneId}
+                        onClick={() => {
+                          if (isDindigulZoneOfficer) {
+                            selectEoPanchayat(tp.zoneId, tp.name, 'map');
+                          }
+                        }}
+                        className={`p-3 rounded-xl border text-xs flex flex-col justify-between gap-1.5 ${
+                          isDindigulZoneOfficer ? 'cursor-pointer hover:border-orange-400 transition' : ''
+                        } ${
+                          eoSelectedZoneId === tp.zoneId
+                            ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-300'
+                            : tpReportCount > 0
+                            ? 'bg-red-50/70 border-red-200'
+                            : assignedOfficer
+                            ? 'bg-teal-50/60 border-teal-200'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-bold text-slate-900 break-words">
+                            {tp.en} TP <span className="font-normal text-slate-600">({tp.ta})</span>
+                          </div>
+                          {tpReportCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white font-bold text-[10px] shrink-0">
+                              {tpReportCount}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500">{tp.taluk} Taluk</div>
+                        <div className="text-[11px] font-medium text-teal-800 truncate">
+                          {assignedOfficer
+                            ? `EO: ${assignedOfficer.name}`
+                            : `Responsible: ${tp.en} Town Panchayat (EO)`}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {dindigulBlocks
