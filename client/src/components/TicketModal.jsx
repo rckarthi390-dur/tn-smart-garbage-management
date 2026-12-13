@@ -145,16 +145,11 @@ export default function TicketModal({
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div className="font-semibold text-slate-800 flex items-center gap-1.5">
                 <MapPin className="w-4 h-4 text-teal-600" />
-                Location &amp; Geo-Fence Details
+                Location Details
               </div>
               <p className="text-slate-600 leading-relaxed">{report.address || report.areaName}</p>
-              <p className="font-mono text-[11px] text-slate-500">
-                GPS: {Number(report.lat).toFixed(5)}° N, {Number(report.lng).toFixed(5)}° E
-              </p>
-              <p className="text-slate-600">
-                Routing: <span className="font-semibold text-teal-700">{report.routingMethod}</span>
-                {report.distanceToZoneHqMeters != null &&
-                  ` (${report.distanceToZoneHqMeters}m from Zone HQ)`}
+              <p className="text-[11px] text-slate-500">
+                Zone: <span className="font-medium text-slate-700">{report.zoneName}</span> • {report.district} District
               </p>
             </div>
 
