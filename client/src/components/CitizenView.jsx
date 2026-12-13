@@ -51,7 +51,7 @@ export default function CitizenView({ user }) {
     const base = window.location.hash.startsWith('#/guest') ? '#/guest' : '#/app';
     const targetHash = `${base}?tab=${encodeURIComponent(nextTab)}`;
     if (window.location.hash !== targetHash) {
-      window.history.pushState({ view: 'citizen', tab: nextTab }, '', targetHash);
+      window.location.hash = targetHash;
     }
   }
 

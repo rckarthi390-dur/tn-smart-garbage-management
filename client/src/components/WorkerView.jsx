@@ -13,10 +13,35 @@ import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
 
+function getInitialWorkerMode() {
+  const q = window.location.hash.split('?')[1] || '';
+  return new URLSearchParams(q).get('tab') === 'map' ? 'map' : 'list';
+}
+
 export default function WorkerView({ user }) {
   const [reports, setReports] = useState([]);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
-  const [viewMode, setViewMode] = useState('list');
+  const [viewMode, setViewModeState] = useState(getInitialWorkerMode);
+
+  function setViewMode(nextMode) {
+    setViewModeState(nextMode);
+    const target = `#/app?tab=${encodeURIComponent(nextMode)}`;
+    if (window.location.hash !== target) {
+      window.location.hash = target;
+    }
+  }
+
+  useEffect(() => {
+    function syncMode() {
+      setViewModeState(getInitialWorkerMode());
+    }
+    window.addEventListener('popstate', syncMode);
+    window.addEventListener('hashchange', syncMode);
+    return () => {
+      window.removeEventListener('popstate', syncMode);
+      window.removeEventListener('hashchange', syncMode);
+    };
+  }, []);
   const [selectedReport, setSelectedReport] = useState(null);
   const [resolveTarget, setResolveTarget] = useState(null);
   const [toast, setToast] = useState('');

@@ -61,7 +61,7 @@ export default function OfficerDashboard({ user }) {
     setActiveTabState(nextTab);
     const targetHash = `#/app?tab=${encodeURIComponent(nextTab)}`;
     if (window.location.hash !== targetHash) {
-      window.history.pushState({ view: 'app', tab: nextTab }, '', targetHash);
+      window.location.hash = targetHash;
     }
   }
 

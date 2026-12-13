@@ -6,72 +6,91 @@ import OfficerDashboard from './components/OfficerDashboard';
 import WorkerView from './components/WorkerView';
 import CitizenView from './components/CitizenView';
 
-function isLoginHash() {
-  return window.location.hash === '' || window.location.hash === '#/' || window.location.hash === '#login';
+const USER_CACHE_KEY = 'tn_clean_user_cache';
+
+function getHashRoute() {
+  const h = window.location.hash || '#/';
+  if (h === '' || h === '#' || h === '#/' || h === '#login') return 'login';
+  if (h.startsWith('#/guest')) return 'guest';
+  if (h.startsWith('#/app')) return 'app';
+  return 'login';
 }
 
 export default function App() {
-  const [user, setUser] = useState(null);
-  const [guestMode, setGuestMode] = useState(false);
+  const [route, setRoute] = useState(getHashRoute);
+  const [user, setUser] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(USER_CACHE_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  });
   const [booting, setBooting] = useState(true);
 
   useEffect(() => {
     const token = getToken();
     if (!token) {
-      if (window.location.hash.startsWith('#/guest')) {
-        setGuestMode(true);
+      sessionStorage.removeItem(USER_CACHE_KEY);
+      setUser(null);
+      if (getHashRoute() === 'app') {
+        window.location.hash = '#/';
       }
       setBooting(false);
       return;
     }
+
     apiFetch('/api/auth/me')
       .then((data) => {
         setUser(data.user);
-        if (isLoginHash()) {
-          window.history.replaceState({ view: 'app' }, '', '#/app');
+        sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
+        if (getHashRoute() === 'login') {
+          window.location.hash = '#/app';
+          setRoute('app');
         }
       })
       .catch(() => {
         setToken(null);
+        sessionStorage.removeItem(USER_CACHE_KEY);
+        setUser(null);
       })
       .finally(() => setBooting(false));
   }, []);
 
-  // Support Chrome Back / Forward buttons cleanly between Dashboard and Role Login screen
+  // Sync Chrome Back (←) and Forward (→) buttons cleanly across Login, Guest, and App
   useEffect(() => {
-    function handlePopOrHash() {
-      if (isLoginHash() && (user || guestMode)) {
-        setToken(null);
-        setUser(null);
-        setGuestMode(false);
+    function syncRoute() {
+      const nextRoute = getHashRoute();
+      setRoute(nextRoute);
+      if (nextRoute === 'app' && !user) {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem(USER_CACHE_KEY) || 'null');
+          if (cached) setUser(cached);
+        } catch {}
       }
     }
-    window.addEventListener('popstate', handlePopOrHash);
-    window.addEventListener('hashchange', handlePopOrHash);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
     return () => {
-      window.removeEventListener('popstate', handlePopOrHash);
-      window.removeEventListener('hashchange', handlePopOrHash);
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
     };
-  }, [user, guestMode]);
+  }, [user]);
 
   function handleLoginSuccess(loggedInUser) {
-    if (isLoginHash()) {
-      window.history.pushState({ view: 'app' }, '', '#/app');
-    }
     setUser(loggedInUser);
-    setGuestMode(false);
+    sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(loggedInUser));
+    window.location.hash = '#/app';
+    setRoute('app');
   }
 
   function handleGuestCitizen() {
-    window.history.pushState({ view: 'guest' }, '', '#/guest');
-    setGuestMode(true);
+    window.location.hash = '#/guest';
+    setRoute('guest');
   }
 
   function handleLogout() {
-    setToken(null);
-    setUser(null);
-    setGuestMode(false);
-    window.history.pushState({ view: 'login' }, '', '#/');
+    window.location.hash = '#/';
+    setRoute('login');
   }
 
   if (booting) {
@@ -82,7 +101,7 @@ export default function App() {
     );
   }
 
-  if (!user && !guestMode) {
+  if (route === 'login' || (route === 'app' && !user)) {
     return (
       <AuthPortal
         onLogin={handleLoginSuccess}
@@ -91,9 +110,10 @@ export default function App() {
     );
   }
 
+  const isGuest = route === 'guest' || !user;
   const isOfficer =
-    user && ['STATE_ADMIN', 'DISTRICT_ADMIN', 'ZONE_OFFICER'].includes(user.role);
-  const isWorker = user && user.role === 'WORKER';
+    !isGuest && user && ['STATE_ADMIN', 'DISTRICT_ADMIN', 'ZONE_OFFICER'].includes(user.role);
+  const isWorker = !isGuest && user && user.role === 'WORKER';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col overflow-x-hidden">
@@ -122,10 +142,12 @@ export default function App() {
               )}
               <div className="leading-tight">
                 <div className="font-bold text-slate-900">
-                  {user ? user.name : 'Guest Citizen'}
+                  {!isGuest && user ? user.name : 'Guest Citizen'}
                 </div>
                 <div className="text-[10px] text-slate-500">
-                  {user ? `${user.officerSubRole || user.role} • ${user.district || 'TN'}` : 'Public Reporting Mode'}
+                  {!isGuest && user
+                    ? `${user.officerSubRole || user.role} • ${user.district || 'TN'}`
+                    : 'Public Reporting Mode'}
                 </div>
               </div>
             </div>
@@ -147,7 +169,7 @@ export default function App() {
         ) : isWorker ? (
           <WorkerView user={user} />
         ) : (
-          <CitizenView user={user} />
+          <CitizenView user={isGuest ? null : user} />
         )}
       </main>
     </div>
