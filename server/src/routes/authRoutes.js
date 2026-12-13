@@ -11,24 +11,19 @@ function sanitizeUser(user) {
   return safe;
 }
 
-function isExecutiveOfficerSubRole(subRole) {
-  const val = String(subRole || '').toLowerCase();
-  return val.includes('executive officer') || /\beo\b/.test(val);
-}
-
-function requireExecutiveOfficer(req, res, next) {
+function requireZoneOfficer(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' });
   }
   const actor = db
     .prepare('SELECT id, role, officerSubRole, district, zoneId, zoneName FROM users WHERE id = ?')
     .get(req.user.id);
-  if (!actor || actor.role !== 'ZONE_OFFICER' || !isExecutiveOfficerSubRole(actor.officerSubRole)) {
+  if (!actor || actor.role !== 'ZONE_OFFICER') {
     return res.status(403).json({
-      error: 'Access denied. Only Executive Officers (EO) can manage Sanitation Worker logins',
+      error: 'Access denied. Only Executive Officers (EO) and Sanitary Inspectors (SI) can manage Sanitation Worker logins',
     });
   }
-  req.eoActor = actor;
+  req.zoneActor = actor;
   next();
 }
 
@@ -442,9 +437,9 @@ router.delete('/zone-officers/:id', authenticate, requireRole('DISTRICT_ADMIN', 
   res.json({ message: `Removed ${target.officerSubRole} access for ${target.email}` });
 });
 
-// Executive Officer (EO) ONLY: list Sanitation Workers in their Town Panchayat / Zone
-router.get('/workers', authenticate, requireExecutiveOfficer, (req, res) => {
-  const actor = req.eoActor;
+// Zone Officer (EO or SI): list Sanitation Workers in their Town Panchayat / Corporation Zone
+router.get('/workers', authenticate, requireZoneOfficer, (req, res) => {
+  const actor = req.zoneActor;
   const workers = actor.zoneId
     ? db
         .prepare(
@@ -472,9 +467,9 @@ router.get('/workers', authenticate, requireExecutiveOfficer, (req, res) => {
   res.json({ workers: enriched });
 });
 
-// Executive Officer (EO) ONLY: create Sanitation Worker login access in their Town Panchayat / Zone
-router.post('/workers', authenticate, requireExecutiveOfficer, (req, res) => {
-  const actor = req.eoActor;
+// Zone Officer (EO or SI): create Sanitation Worker login access in their Zone
+router.post('/workers', authenticate, requireZoneOfficer, (req, res) => {
+  const actor = req.zoneActor;
   const { name, email, password, phone = '' } = req.body || {};
 
   if (!name || !email || !password) {
@@ -516,9 +511,9 @@ router.post('/workers', authenticate, requireExecutiveOfficer, (req, res) => {
   });
 });
 
-// Executive Officer (EO) ONLY: update Sanitation Worker account in their Zone
-router.patch('/workers/:id', authenticate, requireExecutiveOfficer, (req, res) => {
-  const actor = req.eoActor;
+// Zone Officer (EO or SI): update Sanitation Worker account in their Zone
+router.patch('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
+  const actor = req.zoneActor;
   const targetId = Number(req.params.id);
   const target = db
     .prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`)
@@ -580,9 +575,9 @@ router.patch('/workers/:id', authenticate, requireExecutiveOfficer, (req, res) =
   });
 });
 
-// Executive Officer (EO) ONLY: remove custom-created Sanitation Worker account
-router.delete('/workers/:id', authenticate, requireExecutiveOfficer, (req, res) => {
-  const actor = req.eoActor;
+// Zone Officer (EO or SI): remove custom-created Sanitation Worker account
+router.delete('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
+  const actor = req.zoneActor;
   const targetId = Number(req.params.id);
   const target = db
     .prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`)

@@ -45,12 +45,8 @@ export default function OfficerDashboard({ user }) {
   const isStateAdmin = user.role === 'STATE_ADMIN';
   const isDistrictAdmin = user.role === 'DISTRICT_ADMIN';
   const isZoneOfficer = user.role === 'ZONE_OFFICER';
-  const isExecutiveOfficer =
-    isZoneOfficer &&
-    ((user.officerSubRole || '').toLowerCase().includes('executive officer') ||
-      /\beo\b/i.test(user.officerSubRole || ''));
-  const isDindigulEO =
-    isExecutiveOfficer && String(user.district || '').toLowerCase() === 'dindigul';
+  const isDindigulZoneOfficer =
+    isZoneOfficer && String(user.district || '').toLowerCase() === 'dindigul';
 
   const [eoSelectedZoneId, setEoSelectedZoneId] = useState(
     user.zoneId || 'dgl-tp-chinnalapatti'
@@ -254,8 +250,8 @@ export default function OfficerDashboard({ user }) {
       const distQuery = selectedDistrict !== 'All' ? `&district=${encodeURIComponent(selectedDistrict)}` : '';
       const statusQuery = statusFilter !== 'All' ? `&status=${encodeURIComponent(statusFilter)}` : '';
       const eoZoneQuery =
-        isDindigulEO && eoSelectedZoneId ? `&zoneId=${encodeURIComponent(eoSelectedZoneId)}` : '';
-      const mapZoneQuery = isDindigulEO && eoSelectedZoneId
+        isDindigulZoneOfficer && eoSelectedZoneId ? `&zoneId=${encodeURIComponent(eoSelectedZoneId)}` : '';
+      const mapZoneQuery = isDindigulZoneOfficer && eoSelectedZoneId
         ? `&zoneId=${encodeURIComponent(eoSelectedZoneId)}`
         : isZoneOfficer && user.zoneId
         ? `&zoneId=${encodeURIComponent(user.zoneId)}`
@@ -273,7 +269,7 @@ export default function OfficerDashboard({ user }) {
           `/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}${mapZoneQuery}`
         ),
         apiFetch(`/api/reports?x=1${distQuery}${statusQuery}${eoZoneQuery}`),
-        apiFetch(`/api/reports/workers${isDindigulEO && eoSelectedZoneId ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}` : ''}`),
+        apiFetch(`/api/reports/workers${isDindigulZoneOfficer && eoSelectedZoneId ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}` : ''}`),
         apiFetch(
           `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
         ),
@@ -283,12 +279,12 @@ export default function OfficerDashboard({ user }) {
         isDistrictAdmin || isStateAdmin
           ? apiFetch('/api/auth/zone-officers').catch(() => ({ zoneOfficers: [] }))
           : Promise.resolve({ zoneOfficers: [] }),
-        isExecutiveOfficer
+        isZoneOfficer
           ? apiFetch('/api/auth/workers').catch(() => ({ workers: [] }))
           : Promise.resolve({ workers: [] }),
         (isDistrictAdmin && String(user.district || '').toLowerCase() === 'dindigul') ||
         (isStateAdmin && selectedDistrict === 'Dindigul') ||
-        isDindigulEO
+        isDindigulZoneOfficer
           ? apiFetch('/api/geo/dindigul-panchayats').catch(() => ({ blocks: [] }))
           : Promise.resolve({ blocks: [] }),
       ];
@@ -346,7 +342,7 @@ export default function OfficerDashboard({ user }) {
         .then((res) => setDistrictAdmins(res.districtAdmins || []))
         .catch((err) => setAdminFormError(err.message));
     }
-    if (activeTab === 'sanitation-workers' && isExecutiveOfficer) {
+    if (activeTab === 'sanitation-workers' && isZoneOfficer) {
       apiFetch('/api/auth/workers')
         .then((res) => {
           setWorkerFormError('');
@@ -354,11 +350,11 @@ export default function OfficerDashboard({ user }) {
         })
         .catch((err) => setWorkerFormError(err.message));
     }
-  }, [activeTab, isDistrictAdmin, isStateAdmin, isExecutiveOfficer]);
+  }, [activeTab, isDistrictAdmin, isStateAdmin, isZoneOfficer]);
 
   const mapCenter = useMemo(() => {
     if (isZoneOfficer && zonesGeoJson?.features?.length) {
-      const targetId = isDindigulEO ? eoSelectedZoneId : user.zoneId;
+      const targetId = isDindigulZoneOfficer ? eoSelectedZoneId : user.zoneId;
       const myZone =
         zonesGeoJson.features.find((f) => f.properties.zoneId === targetId) ||
         zonesGeoJson.features[0];
@@ -374,11 +370,11 @@ export default function OfficerDashboard({ user }) {
       }
     }
     return { lat: 11.1271, lng: 78.6569, zoom: 7 };
-  }, [selectedDistrict, districts, isZoneOfficer, zonesGeoJson, user.zoneId, isDindigulEO, eoSelectedZoneId]);
+  }, [selectedDistrict, districts, isZoneOfficer, zonesGeoJson, user.zoneId, isDindigulZoneOfficer, eoSelectedZoneId]);
 
   const lockedDistrictBounds = useMemo(() => {
     if (isZoneOfficer) {
-      const targetId = isDindigulEO ? eoSelectedZoneId : user.zoneId;
+      const targetId = isDindigulZoneOfficer ? eoSelectedZoneId : user.zoneId;
       const targetFeature =
         zonesGeoJson?.features?.find((f) => f.properties.zoneId === targetId) ||
         zonesGeoJson?.features?.[0];
@@ -425,12 +421,12 @@ export default function OfficerDashboard({ user }) {
       ];
     }
     return null;
-  }, [isZoneOfficer, isDindigulEO, eoSelectedZoneId, zonesGeoJson, user.district, user.zoneId, selectedDistrict, districts]);
+  }, [isZoneOfficer, isDindigulZoneOfficer, eoSelectedZoneId, zonesGeoJson, user.district, user.zoneId, selectedDistrict, districts]);
 
   const isDindigulScope =
     (isDistrictAdmin && String(user.district || '').toLowerCase() === 'dindigul') ||
     (isStateAdmin && selectedDistrict === 'Dindigul') ||
-    isDindigulEO;
+    isDindigulZoneOfficer;
 
   const dindigulVillageOptions = useMemo(() => {
     const items = [];
@@ -449,7 +445,9 @@ export default function OfficerDashboard({ user }) {
   }, [dindigulBlocks]);
 
   const activeEoZoneLabel = useMemo(() => {
-    if (!isDindigulEO) return user.zoneName;
+    if (!isDindigulZoneOfficer) return user.zoneName;
+    if (eoSelectedZoneId === 'dgl-corp-central') return 'Dindigul Corporation Central Zone';
+    if (eoSelectedZoneId === 'dgl-corp-north') return 'Dindigul Corporation North Zone';
     if (eoSelectedZoneId === 'dgl-tp-chinnalapatti') return 'Chinnalapatti Town Panchayat';
     if (eoSelectedZoneId === 'dgl-tp-thadikombu') return 'Thadikombu Town Panchayat';
     const blk = dindigulBlocks.find((b) => b.blockId === eoSelectedZoneId);
@@ -457,7 +455,7 @@ export default function OfficerDashboard({ user }) {
     const vp = dindigulVillageOptions.find((v) => v.zoneId === eoSelectedZoneId);
     if (vp) return vp.name;
     return zonesGeoJson?.features?.[0]?.properties?.name || user.zoneName;
-  }, [isDindigulEO, eoSelectedZoneId, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
+  }, [isDindigulZoneOfficer, eoSelectedZoneId, dindigulBlocks, dindigulVillageOptions, zonesGeoJson, user.zoneName]);
 
   function selectEoPanchayat(zoneId, label, switchToTab = null) {
     setEoSelectedZoneId(zoneId);
@@ -854,7 +852,7 @@ export default function OfficerDashboard({ user }) {
                 ? 'All Tamil Nadu Districts (State CMA View)'
                 : isDistrictAdmin
                 ? `${user.district} District Jurisdiction`
-                : `Geo-Fenced Boundary: ${isDindigulEO ? activeEoZoneLabel : user.zoneName}`}
+                : `Geo-Fenced Boundary: ${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName}`}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
@@ -862,12 +860,12 @@ export default function OfficerDashboard({ user }) {
               ? 'Tamil Nadu State Sanitation Command Center'
               : isDistrictAdmin
               ? `${user.district} District Monitoring Dashboard`
-              : `${isDindigulEO ? activeEoZoneLabel : user.zoneName} — Officer Console`}
+              : `${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName} — Officer Console`}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isDindigulEO && (
+          {isDindigulZoneOfficer && (
             <div className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 max-w-full">
               <Building2 className="w-3.5 h-3.5 text-orange-700 shrink-0" />
               <select
@@ -879,7 +877,9 @@ export default function OfficerDashboard({ user }) {
                 }}
                 className="bg-transparent text-xs font-semibold text-orange-950 focus:outline-none max-w-[230px]"
               >
-                <optgroup label="Dindigul Town Panchayats">
+                <optgroup label="Corporation &amp; Town Panchayats">
+                  <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
+                  <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
                   <option value="dgl-tp-chinnalapatti">Chinnalapatti Town Panchayat</option>
                   <option value="dgl-tp-thadikombu">Thadikombu Town Panchayat</option>
                 </optgroup>
@@ -1052,12 +1052,12 @@ export default function OfficerDashboard({ user }) {
         </div>
       </div>
 
-      {isDindigulEO && dindigulBlocks.length > 0 && (
+      {isDindigulZoneOfficer && dindigulBlocks.length > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-bold text-slate-800 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-orange-600" />
-              Dindigul Panchayat Selector (Click any Panchayat to view its Map &amp; Reports only):
+              Dindigul Zone / Panchayat Selector (Click any area to view its Map &amp; Reports only):
             </span>
             <span className="text-[11px] font-semibold text-orange-700 shrink-0">
               Active: {activeEoZoneLabel}
@@ -1065,6 +1065,8 @@ export default function OfficerDashboard({ user }) {
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {[
+              { id: 'dgl-corp-central', label: 'Dindigul Corp Central' },
+              { id: 'dgl-corp-north', label: 'Dindigul Corp North' },
               { id: 'dgl-tp-chinnalapatti', label: 'Chinnalapatti TP' },
               { id: 'dgl-tp-thadikombu', label: 'Thadikombu TP' },
               ...dindigulBlocks.map((b) => ({ id: b.blockId, label: `${b.en} (${b.ta})` })),
@@ -1161,7 +1163,7 @@ export default function OfficerDashboard({ user }) {
               Panchayats ({dindigulVillageOptions.length || 308})
             </button>
           )}
-          {isExecutiveOfficer && (
+          {isZoneOfficer && (
             <button
               onClick={() => setActiveTab('sanitation-workers')}
               className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
@@ -1380,7 +1382,7 @@ export default function OfficerDashboard({ user }) {
                         ? 'Assign EO / SI'
                         : 'Assign'}
                     </button>
-                    {isExecutiveOfficer && r.lat != null && r.lng != null && (
+                    {isZoneOfficer && r.lat != null && r.lng != null && (
                       <a
                         href={`https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}`}
                         target="_blank"
@@ -2439,9 +2441,9 @@ export default function OfficerDashboard({ user }) {
         </div>
       )}
 
-      {activeTab === 'sanitation-workers' && isExecutiveOfficer && (
+      {activeTab === 'sanitation-workers' && isZoneOfficer && (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
-          {/* Create Sanitation Worker Login Access (EO ONLY) */}
+          {/* Create Sanitation Worker Login Access (EO & SI) */}
           <div className="lg:col-span-2 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <div>
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
@@ -2787,7 +2789,7 @@ export default function OfficerDashboard({ user }) {
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {isDindigulEO && (
+                        {isDindigulZoneOfficer && (
                           <button
                             type="button"
                             onClick={() =>
@@ -2834,7 +2836,7 @@ export default function OfficerDashboard({ user }) {
                           <div
                             key={vpZoneId}
                             onClick={() => {
-                              if (isDindigulEO) {
+                              if (isDindigulZoneOfficer) {
                                 selectEoPanchayat(
                                   vpZoneId,
                                   `${vp.en} Village Panchayat (${vp.ta})`,
@@ -2843,7 +2845,7 @@ export default function OfficerDashboard({ user }) {
                               }
                             }}
                             className={`px-2.5 py-2 rounded-xl border text-xs flex flex-col justify-between gap-1 ${
-                              isDindigulEO ? 'cursor-pointer hover:border-orange-400 transition' : ''
+                              isDindigulZoneOfficer ? 'cursor-pointer hover:border-orange-400 transition' : ''
                             } ${
                               eoSelectedZoneId === vpZoneId
                                 ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-300'

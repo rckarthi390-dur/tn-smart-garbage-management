@@ -30,11 +30,7 @@ export default function TicketModal({
 }) {
   const isStateAdmin = user?.role === 'STATE_ADMIN';
   const isDistrictAdmin = user?.role === 'DISTRICT_ADMIN';
-  const isExecutiveOfficer =
-    user?.role === 'ZONE_OFFICER' &&
-    ((user.officerSubRole || '').toLowerCase().includes('executive officer') ||
-      /\beo\b/i.test(user.officerSubRole || ''));
-  const canTrackLocation = user?.role === 'WORKER' || isExecutiveOfficer;
+  const canTrackLocation = user?.role === 'WORKER' || user?.role === 'ZONE_OFFICER';
   const [selectedWorkerId, setSelectedWorkerId] = useState(report?.assignedWorkerId || '');
   const [selectedCollectorateId, setSelectedCollectorateId] = useState(
     report?.assignedDistrictAdminId || ''

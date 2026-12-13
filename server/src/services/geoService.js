@@ -623,16 +623,18 @@ function computeOptimalBinPlacements(reports, coverageRadiusMeters = 800, maxBin
   return placements;
 }
 
-function isDindigulExecutiveOfficer(user) {
+function isDindigulZoneOfficer(user) {
   if (!user || user.role !== 'ZONE_OFFICER') return false;
-  const isDgl = String(user.district || '').toLowerCase() === 'dindigul';
-  const sub = String(user.officerSubRole || '').toLowerCase();
-  return isDgl && (sub.includes('executive officer') || /\beo\b/.test(sub));
+  return String(user.district || '').toLowerCase() === 'dindigul';
+}
+
+function isDindigulExecutiveOfficer(user) {
+  return isDindigulZoneOfficer(user);
 }
 
 function buildZoneScopeSql(reqUser, requestedZoneId) {
   const targetZoneId =
-    isDindigulExecutiveOfficer(reqUser) && requestedZoneId && requestedZoneId !== 'All'
+    isDindigulZoneOfficer(reqUser) && requestedZoneId && requestedZoneId !== 'All'
       ? String(requestedZoneId).trim()
       : reqUser.zoneId;
 
