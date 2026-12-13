@@ -210,6 +210,19 @@ export default function OfficerDashboard({ user }) {
     loadAll();
   }, [selectedDistrict, statusFilter, user.id, analyticsMonth, analyticsDate, zoneAccountabilityDistrict]);
 
+  useEffect(() => {
+    if (activeTab === 'zone-officers' && (isDistrictAdmin || isStateAdmin)) {
+      apiFetch('/api/auth/zone-officers')
+        .then((res) => setZoneOfficers(res.zoneOfficers || []))
+        .catch((err) => setOfficerFormError(err.message));
+    }
+    if (activeTab === 'district-admins' && isStateAdmin) {
+      apiFetch('/api/auth/district-admins')
+        .then((res) => setDistrictAdmins(res.districtAdmins || []))
+        .catch((err) => setAdminFormError(err.message));
+    }
+  }, [activeTab, isDistrictAdmin, isStateAdmin]);
+
   const mapCenter = useMemo(() => {
     if (isZoneOfficer && zonesGeoJson?.features?.length) {
       const myZone = zonesGeoJson.features.find((f) => f.properties.zoneId === user.zoneId);
@@ -287,6 +300,7 @@ export default function OfficerDashboard({ user }) {
         email: res.districtAdmin.email,
         password: newAdminForm.password,
       });
+      setDistrictAdmins((prev) => [res.districtAdmin, ...prev]);
       setToast(res.message);
       setNewAdminForm({
         name: '',
@@ -308,6 +322,7 @@ export default function OfficerDashboard({ user }) {
     try {
       const res = await apiFetch(`/api/auth/district-admins/${id}`, { method: 'DELETE' });
       setToast(res.message);
+      setDistrictAdmins((prev) => prev.filter((d) => d.id !== id));
       if (editingAdminId === id) setEditingAdminId(null);
       loadAll();
     } catch (err) {
@@ -339,6 +354,9 @@ export default function OfficerDashboard({ user }) {
         body: JSON.stringify(editAdminForm),
       });
       setToast(res.message);
+      setDistrictAdmins((prev) =>
+        prev.map((d) => (d.id === editingAdminId ? { ...d, ...res.districtAdmin } : d))
+      );
       setEditingAdminId(null);
       loadAll();
     } catch (err) {
@@ -391,6 +409,7 @@ export default function OfficerDashboard({ user }) {
         email: res.zoneOfficer.email,
         password: newOfficerForm.password,
       });
+      setZoneOfficers((prev) => [res.zoneOfficer, ...prev]);
       setToast(res.message);
       setNewOfficerForm({
         name: '',
@@ -439,6 +458,9 @@ export default function OfficerDashboard({ user }) {
         }),
       });
       setToast(res.message);
+      setZoneOfficers((prev) =>
+        prev.map((o) => (o.id === editingOfficerId ? { ...o, ...res.zoneOfficer } : o))
+      );
       setEditingOfficerId(null);
       loadAll();
     } catch (err) {
@@ -452,6 +474,7 @@ export default function OfficerDashboard({ user }) {
     try {
       const res = await apiFetch(`/api/auth/zone-officers/${id}`, { method: 'DELETE' });
       setToast(res.message);
+      setZoneOfficers((prev) => prev.filter((o) => o.id !== id));
       if (editingOfficerId === id) setEditingOfficerId(null);
       loadAll();
     } catch (err) {
