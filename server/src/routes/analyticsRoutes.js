@@ -6,8 +6,22 @@ const { computeDbscanHotspots, computeOptimalBinPlacements } = require('../servi
 
 const router = express.Router();
 
+function toUtcDateStr(val) {
+  if (!val) return '';
+  const norm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(String(val).trim())
+    ? `${String(val).trim().replace(' ', 'T')}Z`
+    : String(val);
+  const d = new Date(norm);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
+
 router.get('/summary', optionalAuth, (req, res) => {
   const districtParam = req.query.district;
+  const zoneDistrictParam = req.query.zoneDistrict;
+  const monthParam = req.query.month; // e.g. '2026-11'
+  const dateParam = req.query.date; // e.g. '2026-11-14'
+
   let scopeDistrict = null;
 
   if (req.user?.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
@@ -26,7 +40,50 @@ router.get('/summary', optionalAuth, (req, res) => {
     params.push(req.user.zoneId);
   }
 
-  const reports = db.prepare(`SELECT * FROM reports ${where}`).all(...params);
+  const baseReports = db
+    .prepare(
+      `SELECT r.*,
+        off.name AS assignedOfficerName,
+        wrk.name AS assignedWorkerName
+       FROM reports r
+       LEFT JOIN users off ON r.assignedOfficerId = off.id
+       LEFT JOIN users wrk ON r.assignedWorkerId = wrk.id
+       ${where}
+       ORDER BY datetime(r.createdAt) DESC, r.id DESC`
+    )
+    .all(...params);
+  const allDbReports =
+    scopeDistrict || req.user?.role === 'ZONE_OFFICER'
+      ? db
+          .prepare(
+            `SELECT r.*,
+              off.name AS assignedOfficerName,
+              wrk.name AS assignedWorkerName
+             FROM reports r
+             LEFT JOIN users off ON r.assignedOfficerId = off.id
+             LEFT JOIN users wrk ON r.assignedWorkerId = wrk.id
+             ORDER BY datetime(r.createdAt) DESC, r.id DESC`
+          )
+          .all()
+      : baseReports;
+
+  // Collect available YYYY-MM months for easy UI filtering
+  const monthSet = new Set();
+  for (const r of allDbReports) {
+    const ds = toUtcDateStr(r.createdAt);
+    if (ds) monthSet.add(ds.slice(0, 7));
+  }
+  const availableMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+
+  const matchesDateFilter = (r) => {
+    const ds = toUtcDateStr(r.createdAt);
+    if (dateParam) return ds === dateParam;
+    if (monthParam && monthParam !== 'All') return ds.startsWith(monthParam);
+    return true;
+  };
+
+  const reports = baseReports.filter(matchesDateFilter);
+  const allReports = allDbReports.filter(matchesDateFilter);
 
   const total = reports.length;
   const pending = reports.filter((r) => r.status === 'Pending').length;
@@ -44,7 +101,6 @@ router.get('/summary', optionalAuth, (req, res) => {
     avgResolutionHours = Number((totalHrs / resolvedWithTimes.length).toFixed(1));
   }
 
-  const allReports = scopeDistrict ? db.prepare('SELECT * FROM reports').all() : reports;
   const byDistrict = TN_DISTRICTS.map((d) => {
     const dr = allReports.filter((r) => r.district === d.name);
     const dTotal = dr.length;
@@ -67,19 +123,34 @@ router.get('/summary', optionalAuth, (req, res) => {
     .all();
   const officerByZone = Object.fromEntries(officers.map((o) => [o.zoneId, o]));
 
-  const zonesPool = scopeDistrict
-    ? TN_ZONES.filter((z) => z.district === scopeDistrict)
-    : TN_ZONES;
+  const effectiveZoneDistrict =
+    req.user?.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
+      ? req.user.district
+      : zoneDistrictParam && zoneDistrictParam !== 'All'
+      ? zoneDistrictParam
+      : scopeDistrict;
+
+  const zonesPool =
+    req.user?.role === 'ZONE_OFFICER' && req.user.zoneId
+      ? TN_ZONES.filter((z) => z.zoneId === req.user.zoneId)
+      : effectiveZoneDistrict
+      ? TN_ZONES.filter((z) => z.district === effectiveZoneDistrict)
+      : TN_ZONES;
 
   const byZone = zonesPool
     .map((z) => {
-      const zr = reports.filter((r) => r.zoneId === z.zoneId);
+      const zr = allReports.filter((r) => r.zoneId === z.zoneId);
       const zTotal = zr.length;
       const zPending = zr.filter((r) => r.status === 'Pending').length;
       const zAssigned = zr.filter((r) => r.status === 'Assigned').length;
       const zResolved = zr.filter((r) => r.status === 'Resolved').length;
       const zRate = zTotal > 0 ? Math.round((zResolved / zTotal) * 100) : 0;
       const off = officerByZone[z.zoneId];
+      const latestDate = zr.length
+        ? zr
+            .map((r) => toUtcDateStr(r.createdAt))
+            .sort((a, b) => b.localeCompare(a))[0]
+        : null;
       return {
         zoneId: z.zoneId,
         zoneName: z.name,
@@ -93,6 +164,7 @@ router.get('/summary', optionalAuth, (req, res) => {
         assigned: zAssigned,
         resolved: zResolved,
         resolutionRate: zRate,
+        latestDate,
       };
     })
     .sort((a, b) => b.total - a.total || b.resolutionRate - a.resolutionRate);
@@ -109,6 +181,16 @@ router.get('/summary', optionalAuth, (req, res) => {
   const hotspots = computeDbscanHotspots(reports, 1500, 2);
   const binPlacements = computeOptimalBinPlacements(reports, 800, 3);
 
+  const matchingReports = allReports.filter((r) => {
+    if (req.user?.role === 'ZONE_OFFICER' && req.user.zoneId) {
+      return r.zoneId === req.user.zoneId;
+    }
+    if (effectiveZoneDistrict) {
+      return r.district === effectiveZoneDistrict;
+    }
+    return true;
+  });
+
   res.json({
     totals: {
       total,
@@ -118,11 +200,13 @@ router.get('/summary', optionalAuth, (req, res) => {
       resolutionRate,
       avgResolutionHours,
     },
+    availableMonths,
     byDistrict,
     byZone,
     byCategory,
     hotspots,
     binPlacements,
+    matchingReports,
   });
 });
 
