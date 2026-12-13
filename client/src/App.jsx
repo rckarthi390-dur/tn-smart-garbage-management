@@ -6,6 +6,10 @@ import OfficerDashboard from './components/OfficerDashboard';
 import WorkerView from './components/WorkerView';
 import CitizenView from './components/CitizenView';
 
+function isLoginHash() {
+  return window.location.hash === '' || window.location.hash === '#/' || window.location.hash === '#login';
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [guestMode, setGuestMode] = useState(false);
@@ -14,12 +18,18 @@ export default function App() {
   useEffect(() => {
     const token = getToken();
     if (!token) {
+      if (window.location.hash.startsWith('#/guest')) {
+        setGuestMode(true);
+      }
       setBooting(false);
       return;
     }
     apiFetch('/api/auth/me')
       .then((data) => {
         setUser(data.user);
+        if (isLoginHash()) {
+          window.history.replaceState({ view: 'app' }, '', '#/app');
+        }
       })
       .catch(() => {
         setToken(null);
@@ -27,10 +37,41 @@ export default function App() {
       .finally(() => setBooting(false));
   }, []);
 
+  // Support Chrome Back / Forward buttons cleanly between Dashboard and Role Login screen
+  useEffect(() => {
+    function handlePopOrHash() {
+      if (isLoginHash() && (user || guestMode)) {
+        setToken(null);
+        setUser(null);
+        setGuestMode(false);
+      }
+    }
+    window.addEventListener('popstate', handlePopOrHash);
+    window.addEventListener('hashchange', handlePopOrHash);
+    return () => {
+      window.removeEventListener('popstate', handlePopOrHash);
+      window.removeEventListener('hashchange', handlePopOrHash);
+    };
+  }, [user, guestMode]);
+
+  function handleLoginSuccess(loggedInUser) {
+    if (isLoginHash()) {
+      window.history.pushState({ view: 'app' }, '', '#/app');
+    }
+    setUser(loggedInUser);
+    setGuestMode(false);
+  }
+
+  function handleGuestCitizen() {
+    window.history.pushState({ view: 'guest' }, '', '#/guest');
+    setGuestMode(true);
+  }
+
   function handleLogout() {
     setToken(null);
     setUser(null);
     setGuestMode(false);
+    window.history.pushState({ view: 'login' }, '', '#/');
   }
 
   if (booting) {
@@ -44,11 +85,8 @@ export default function App() {
   if (!user && !guestMode) {
     return (
       <AuthPortal
-        onLogin={(loggedInUser) => {
-          setUser(loggedInUser);
-          setGuestMode(false);
-        }}
-        onGuestCitizen={() => setGuestMode(true)}
+        onLogin={handleLoginSuccess}
+        onGuestCitizen={handleGuestCitizen}
       />
     );
   }

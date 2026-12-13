@@ -32,12 +32,12 @@ router.get('/summary', optionalAuth, (req, res) => {
 
   let where = '';
   const params = [];
-  if (scopeDistrict) {
-    where = 'WHERE district = ?';
-    params.push(scopeDistrict);
-  } else if (req.user?.role === 'ZONE_OFFICER' && req.user.zoneId) {
-    where = 'WHERE zoneId = ?';
+  if (req.user?.role === 'ZONE_OFFICER' && req.user.zoneId) {
+    where = 'WHERE r.zoneId = ?';
     params.push(req.user.zoneId);
+  } else if (scopeDistrict) {
+    where = 'WHERE r.district = ?';
+    params.push(scopeDistrict);
   }
 
   const baseReports = db

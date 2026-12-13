@@ -37,9 +37,37 @@ const STATUS_BADGE = {
 const NOTIF_STORAGE_KEY = 'tn_clean_citizen_notifications';
 const STATUS_CACHE_KEY = 'tn_clean_citizen_status_cache';
 
+function getInitialCitizenFilter() {
+  const q = window.location.hash.split('?')[1] || '';
+  return new URLSearchParams(q).get('tab') || 'All';
+}
+
 export default function CitizenView({ user }) {
   // 'All' | 'Pending' | 'Assigned' | 'Resolved' | 'map'
-  const [activeFilter, setActiveFilter] = useState('All');
+  const [activeFilter, setActiveFilterState] = useState(getInitialCitizenFilter);
+
+  function setActiveFilter(nextTab) {
+    setActiveFilterState(nextTab);
+    const base = window.location.hash.startsWith('#/guest') ? '#/guest' : '#/app';
+    const targetHash = `${base}?tab=${encodeURIComponent(nextTab)}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState({ view: 'citizen', tab: nextTab }, '', targetHash);
+    }
+  }
+
+  useEffect(() => {
+    function syncFromHash() {
+      const q = window.location.hash.split('?')[1] || '';
+      const t = new URLSearchParams(q).get('tab');
+      if (t) setActiveFilterState(t);
+    }
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    return () => {
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('hashchange', syncFromHash);
+    };
+  }, []);
   const [myReports, setMyReports] = useState([]);
   const [publicReports, setPublicReports] = useState([]);
   const [districts, setDistricts] = useState([]);

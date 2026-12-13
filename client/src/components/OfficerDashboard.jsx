@@ -35,6 +35,11 @@ const STATUS_BADGE = {
   Resolved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
 };
 
+function getInitialOfficerTab() {
+  const q = window.location.hash.split('?')[1] || '';
+  return new URLSearchParams(q).get('tab') || 'map';
+}
+
 export default function OfficerDashboard({ user }) {
   const isStateAdmin = user.role === 'STATE_ADMIN';
   const isDistrictAdmin = user.role === 'DISTRICT_ADMIN';
@@ -50,7 +55,29 @@ export default function OfficerDashboard({ user }) {
   const [analyticsMonth, setAnalyticsMonth] = useState('All');
   const [analyticsDate, setAnalyticsDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [activeTab, setActiveTab] = useState('map');
+  const [activeTab, setActiveTabState] = useState(getInitialOfficerTab);
+
+  function setActiveTab(nextTab) {
+    setActiveTabState(nextTab);
+    const targetHash = `#/app?tab=${encodeURIComponent(nextTab)}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState({ view: 'app', tab: nextTab }, '', targetHash);
+    }
+  }
+
+  useEffect(() => {
+    function syncTabFromHash() {
+      const q = window.location.hash.split('?')[1] || '';
+      const t = new URLSearchParams(q).get('tab');
+      if (t) setActiveTabState(t);
+    }
+    window.addEventListener('popstate', syncTabFromHash);
+    window.addEventListener('hashchange', syncTabFromHash);
+    return () => {
+      window.removeEventListener('popstate', syncTabFromHash);
+      window.removeEventListener('hashchange', syncTabFromHash);
+    };
+  }, []);
   const [showZones, setShowZones] = useState(true);
   const [showHotspots, setShowHotspots] = useState(isStateAdmin);
   const [showBins, setShowBins] = useState(false);
@@ -493,12 +520,14 @@ export default function OfficerDashboard({ user }) {
     [reports]
   );
 
+  const fallbackResolvedCount = reports.filter((r) => r.status === 'Resolved').length;
   const totals = analytics?.totals || {
     total: reports.length,
     pending: reports.filter((r) => r.status === 'Pending').length,
     assigned: reports.filter((r) => r.status === 'Assigned').length,
-    resolved: reports.filter((r) => r.status === 'Resolved').length,
-    resolutionRate: 0,
+    resolved: fallbackResolvedCount,
+    resolutionRate:
+      reports.length > 0 ? Math.round((fallbackResolvedCount / reports.length) * 100) : 0,
     avgResolutionHours: 0,
   };
 
