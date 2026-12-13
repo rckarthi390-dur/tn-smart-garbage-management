@@ -187,6 +187,7 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
  */
 function computeSeverityScore(category, upvotes = 1) {
   const baseMap = {
+    'Animals Dead': 92,
     'Dead Animal': 92,
     'Overflowing Bin': 74,
     'Road Dumping': 68,

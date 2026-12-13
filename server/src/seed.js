@@ -514,7 +514,7 @@ function seedDatabase({ force = false } = {}) {
     },
     {
       ticketCode: 'TN-DGL-2026-008',
-      category: 'Dead Animal',
+      category: 'Animals Dead',
       description: 'Stray animal carcass near Thadikombu Weekly Shandy entrance; urgent sanitization needed.',
       status: 'Pending',
       lat: 10.4185,

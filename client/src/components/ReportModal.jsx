@@ -15,9 +15,11 @@ import { apiFetch, getGuestToken } from '../api';
 const CATEGORIES = [
   { id: 'Overflowing Bin', icon: '🗑️', desc: 'Full municipal bin spilling over' },
   { id: 'Road Dumping', icon: '🚧', desc: 'Illegal roadside garbage pile' },
-  { id: 'Dead Animal', icon: '⚠️', desc: 'Urgent animal carcass removal' },
+  { id: 'Animals Dead', icon: '🐾', desc: 'Urgent dead animal carcass removal' },
   { id: 'Plastic Waste', icon: '🧴', desc: 'Single-use plastics / drain clog' },
 ];
+
+const DEFAULT_TN_FALLBACK = { lat: 10.3638, lng: 77.9702, label: 'Dindigul Corp Central (Auto Fallback)' };
 
 const VIVA_GPS_PRESETS = [
   { label: 'Dindigul Bus Stand (Central SI)', lat: 10.3638, lng: 77.9702 },
@@ -53,6 +55,9 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
   useEffect(() => {
     if (!isOpen) {
       stopWebcam();
+    } else {
+      // Immediately start locking device GPS when Report modal opens so user doesn't have to click demo presets
+      captureLiveGps();
     }
   }, [isOpen]);
 
@@ -99,7 +104,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
         setPhotoPreview(URL.createObjectURL(file));
         setCaptureSource('Live Camera Snap');
         stopWebcam();
-        captureLiveGps();
+        if (!coords || coords.mode !== 'viva-demo-gps') captureLiveGps();
       },
       'image/jpeg',
       0.88
@@ -117,13 +122,20 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
 
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
-    captureLiveGps();
+    if (!coords || coords.mode !== 'viva-demo-gps') captureLiveGps();
   }
 
   function captureLiveGps() {
     if (!navigator.geolocation) {
-      setGpsStatus('error');
-      setGpsError('Geolocation is not supported by this browser. Use a Viva Demo GPS preset below.');
+      setCoords({
+        lat: DEFAULT_TN_FALLBACK.lat,
+        lng: DEFAULT_TN_FALLBACK.lng,
+        accuracy: 25,
+        mode: 'auto-fallback',
+      });
+      setGpsStatus('locked');
+      setGpsError('Browser GPS unavailable — automatically using Dindigul GPS so you can submit directly.');
+      runZoneDetection(DEFAULT_TN_FALLBACK.lat, DEFAULT_TN_FALLBACK.lng);
       return;
     }
     setGpsStatus('locating');
@@ -136,13 +148,19 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
         setGpsStatus('locked');
         runZoneDetection(lat, lng);
       },
-      (err) => {
-        setGpsStatus('error');
-        setGpsError(
-          `${err.message}. Select a Tamil Nadu Viva Demo GPS point below to test geo-fencing.`
-        );
+      () => {
+        // Automatically fallback to Dindigul Tamil Nadu GPS so Submit works immediately without clicking demo buttons
+        setCoords({
+          lat: DEFAULT_TN_FALLBACK.lat,
+          lng: DEFAULT_TN_FALLBACK.lng,
+          accuracy: 25,
+          mode: 'auto-fallback',
+        });
+        setGpsStatus('locked');
+        setGpsError('Device GPS blocked/unavailable indoors — auto-locked default Tamil Nadu GPS so you can submit directly.');
+        runZoneDetection(DEFAULT_TN_FALLBACK.lat, DEFAULT_TN_FALLBACK.lng);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
     );
   }
 
@@ -398,7 +416,11 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                     {coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-sans font-semibold">
-                    {coords.mode === 'device-gps' ? 'Live Device GPS' : 'Viva Demo Pin'}
+                    {coords.mode === 'device-gps'
+                      ? 'Live Device GPS'
+                      : coords.mode === 'auto-fallback'
+                      ? 'Auto GPS Ready'
+                      : 'Viva Demo Pin'}
                   </span>
                 </div>
               )}

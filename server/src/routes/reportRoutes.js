@@ -214,13 +214,14 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
     const reporterDisplay = req.user ? req.user.name : reportedByName || 'Public Citizen';
     const severityScore = computeSeverityScore(category, 1);
 
+    const createdAt = new Date().toISOString();
     const info = db
       .prepare(
         `INSERT INTO reports (
           ticketCode, category, severityScore, description, status, lat, lng, address, areaName,
           district, zoneId, zoneName, localBodyType, routingMethod, distanceToZoneHqMeters,
-          beforePhotoUrl, reportedByUserId, reportedByName, guestToken, assignedOfficerId, upvotes
-        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+          beforePhotoUrl, reportedByUserId, reportedByName, guestToken, assignedOfficerId, upvotes, createdAt
+        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
       )
       .run(
         ticketCode,
@@ -241,7 +242,8 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
         userId,
         reporterDisplay,
         guestToken,
-        officer ? officer.id : null
+        officer ? officer.id : null,
+        createdAt
       );
 
     const created = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(info.lastInsertRowid);
@@ -277,9 +279,9 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
      SET status = 'Assigned',
          assignedWorkerId = ?,
          assignedOfficerId = COALESCE(assignedOfficerId, ?),
-         assignedAt = datetime('now')
+         assignedAt = ?
      WHERE id = ?`
-  ).run(worker.id, req.user.id, reportId);
+  ).run(worker.id, req.user.id, new Date().toISOString(), reportId);
 
   const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
   res.json({ message: `Assigned to ${worker.name}`, report: updated });
@@ -318,13 +320,13 @@ router.patch(
       `UPDATE reports
        SET status = 'Resolved',
            afterPhotoUrl = ?,
-           resolvedAt = datetime('now'),
+           resolvedAt = ?,
            resolvedLat = ?,
            resolvedLng = ?,
            resolvedDistanceMeters = ?,
            workerNotes = ?
        WHERE id = ?`
-    ).run(afterPhotoUrl, rLat, rLng, resolvedDistanceMeters, workerNotes.trim(), reportId);
+    ).run(afterPhotoUrl, new Date().toISOString(), rLat, rLng, resolvedDistanceMeters, workerNotes.trim(), reportId);
 
     const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
     res.json({

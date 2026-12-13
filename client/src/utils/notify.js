@@ -54,7 +54,12 @@ export async function sendMobileNotification(title, body, tag = 'tn-cleansmart')
 
 export function formatDateTime(isoString) {
   if (!isoString) return '—';
-  const d = new Date(isoString);
+  // SQLite datetime('now') stores 'YYYY-MM-DD HH:MM:SS' in UTC without trailing 'Z'
+  const normalized =
+    typeof isoString === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(isoString.trim())
+      ? `${isoString.trim().replace(' ', 'T')}Z`
+      : isoString;
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return isoString;
   return d.toLocaleString('en-IN', {
     day: '2-digit',
@@ -62,6 +67,7 @@ export function formatDateTime(isoString) {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
     hour12: true,
   });
 }

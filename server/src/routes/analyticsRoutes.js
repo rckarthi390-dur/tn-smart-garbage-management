@@ -97,10 +97,12 @@ router.get('/summary', optionalAuth, (req, res) => {
     })
     .sort((a, b) => b.total - a.total || b.resolutionRate - a.resolutionRate);
 
-  const categories = ['Overflowing Bin', 'Road Dumping', 'Dead Animal', 'Plastic Waste'];
+  const categories = ['Overflowing Bin', 'Road Dumping', 'Animals Dead', 'Plastic Waste'];
   const byCategory = categories.map((cat) => ({
     category: cat,
-    count: reports.filter((r) => r.category === cat).length,
+    count: reports.filter((r) =>
+      cat === 'Animals Dead' ? r.category === 'Animals Dead' || r.category === 'Dead Animal' : r.category === cat
+    ).length,
   }));
 
   // CleanGreen-AI spatial engines
