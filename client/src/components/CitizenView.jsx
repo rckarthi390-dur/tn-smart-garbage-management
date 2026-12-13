@@ -393,7 +393,7 @@ export default function CitizenView({ user }) {
             </button>
 
             {notifDrawerOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+              <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
                 <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900">
                     Mobile &amp; Status Alerts
