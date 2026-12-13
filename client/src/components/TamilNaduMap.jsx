@@ -64,6 +64,7 @@ export default function TamilNaduMap({
   center = { lat: 11.1271, lng: 78.6569, zoom: 7 },
   selectedDistrict = 'All',
   lockedBounds = null,
+  lockedMinZoom = 9,
   onSelectReport,
   heightClass = 'h-[440px] sm:h-[520px]',
 }) {
@@ -93,8 +94,8 @@ export default function TamilNaduMap({
     if (lockedBounds) {
       const bounds = L.latLngBounds(lockedBounds);
       map.fitBounds(bounds, { padding: [14, 14] });
-      map.setMaxBounds(bounds.pad(0.08));
-      map.setMinZoom(9);
+      map.setMaxBounds(bounds.pad(0.04));
+      map.setMinZoom(lockedMinZoom || 9);
     }
 
     layersRef.current.zones = L.layerGroup().addTo(map);
@@ -115,15 +116,15 @@ export default function TamilNaduMap({
     if (!map) return;
     if (lockedBounds) {
       const bounds = L.latLngBounds(lockedBounds);
-      map.setMaxBounds(bounds.pad(0.08));
-      map.setMinZoom(9);
-      map.fitBounds(bounds, { padding: [14, 14], duration: 0.8 });
+      map.setMaxBounds(bounds.pad(0.04));
+      map.setMinZoom(lockedMinZoom || 9);
+      map.fitBounds(bounds, { padding: [14, 14], duration: 0.7 });
     } else if (center) {
       map.setMaxBounds(null);
       map.setMinZoom(6);
       map.flyTo([center.lat, center.lng], center.zoom || 7, { duration: 0.9 });
     }
-  }, [center?.lat, center?.lng, center?.zoom, selectedDistrict, lockedBounds]);
+  }, [center?.lat, center?.lng, center?.zoom, selectedDistrict, lockedBounds, lockedMinZoom]);
 
   useEffect(() => {
     const map = mapRef.current;

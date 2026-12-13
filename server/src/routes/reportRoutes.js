@@ -4,7 +4,13 @@ const path = require('path');
 const fs = require('fs');
 const db = require('../db');
 const { authenticate, optionalAuth, requireRole } = require('../middleware/auth');
-const { detectLocationAndZone, distanceMeters, computeSeverityScore } = require('../services/geoService');
+const {
+  detectLocationAndZone,
+  distanceMeters,
+  computeSeverityScore,
+  isDindigulExecutiveOfficer,
+  buildZoneScopeSql,
+} = require('../services/geoService');
 
 const router = express.Router();
 
@@ -61,6 +67,7 @@ router.get('/', optionalAuth, (req, res) => {
   const conditions = [];
   const params = [];
 
+  let zoneScopeHandled = false;
   if (scope === 'mine') {
     if (req.user && req.user.role === 'CITIZEN') {
       if (guestToken) {
@@ -85,18 +92,10 @@ router.get('/', optionalAuth, (req, res) => {
       conditions.push('lower(r.district) = lower(?)');
       params.push(req.user.district);
     } else if (req.user.role === 'ZONE_OFFICER') {
-      if (req.user.zoneId && req.user.zoneName && req.user.district) {
-        conditions.push(
-          '(r.zoneId = ? OR r.assignedOfficerId = ? OR (lower(r.zoneName) = lower(?) AND lower(r.district) = lower(?)))'
-        );
-        params.push(req.user.zoneId, req.user.id, req.user.zoneName, req.user.district);
-      } else if (req.user.zoneId) {
-        conditions.push('(r.zoneId = ? OR r.assignedOfficerId = ?)');
-        params.push(req.user.zoneId, req.user.id);
-      } else {
-        conditions.push('r.assignedOfficerId = ?');
-        params.push(req.user.id);
-      }
+      const scopeSql = buildZoneScopeSql(req.user, zoneId);
+      conditions.push(scopeSql.clause);
+      params.push(...scopeSql.params);
+      zoneScopeHandled = true;
     } else if (req.user.role === 'WORKER') {
       conditions.push('r.assignedWorkerId = ?');
       params.push(req.user.id);
@@ -115,7 +114,7 @@ router.get('/', optionalAuth, (req, res) => {
     conditions.push('r.category = ?');
     params.push(category);
   }
-  if (zoneId && zoneId !== 'All') {
+  if (!zoneScopeHandled && zoneId && zoneId !== 'All') {
     conditions.push('r.zoneId = ?');
     params.push(zoneId);
   }
@@ -130,7 +129,18 @@ router.get('/workers', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN
   let sql = `SELECT id, name, email, district, zoneId, zoneName, phone FROM users WHERE role = 'WORKER'`;
   const params = [];
 
-  if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId) {
+  if (isDindigulExecutiveOfficer(req.user)) {
+    const requestedZone = req.query.zoneId && req.query.zoneId !== 'All' ? req.query.zoneId : req.user.zoneId;
+    const zoneWorkers = requestedZone
+      ? db.prepare(`${sql} AND zoneId = ?`).all(requestedZone)
+      : [];
+    if (zoneWorkers.length > 0) {
+      sql += ' AND zoneId = ?';
+      params.push(requestedZone);
+    } else {
+      sql += ` AND lower(district) = 'dindigul'`;
+    }
+  } else if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId) {
     sql += ' AND zoneId = ?';
     params.push(req.user.zoneId);
   } else if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
@@ -373,15 +383,21 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
     }
   }
   if (req.user.role === 'ZONE_OFFICER') {
-    const matchesZoneId = req.user.zoneId && report.zoneId === req.user.zoneId;
-    const matchesOfficer = report.assignedOfficerId === req.user.id;
-    const matchesZoneName =
-      req.user.zoneName &&
-      req.user.district &&
-      String(report.zoneName || '').toLowerCase() === String(req.user.zoneName).toLowerCase() &&
-      String(report.district || '').toLowerCase() === String(req.user.district).toLowerCase();
-    if (!matchesZoneId && !matchesOfficer && !matchesZoneName) {
-      return res.status(403).json({ error: 'Report is outside your geo-fenced zone' });
+    if (isDindigulExecutiveOfficer(req.user)) {
+      if (String(report.district || '').toLowerCase() !== 'dindigul') {
+        return res.status(403).json({ error: 'Report is outside Dindigul district' });
+      }
+    } else {
+      const matchesZoneId = req.user.zoneId && report.zoneId === req.user.zoneId;
+      const matchesOfficer = report.assignedOfficerId === req.user.id;
+      const matchesZoneName =
+        req.user.zoneName &&
+        req.user.district &&
+        String(report.zoneName || '').toLowerCase() === String(req.user.zoneName).toLowerCase() &&
+        String(report.district || '').toLowerCase() === String(req.user.district).toLowerCase();
+      if (!matchesZoneId && !matchesOfficer && !matchesZoneName) {
+        return res.status(403).json({ error: 'Report is outside your geo-fenced zone' });
+      }
     }
   }
 

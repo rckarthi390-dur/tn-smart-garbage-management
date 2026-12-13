@@ -619,10 +619,90 @@ function computeOptimalBinPlacements(reports, coverageRadiusMeters = 800, maxBin
   return placements;
 }
 
+function isDindigulExecutiveOfficer(user) {
+  if (!user || user.role !== 'ZONE_OFFICER') return false;
+  const isDgl = String(user.district || '').toLowerCase() === 'dindigul';
+  const sub = String(user.officerSubRole || '').toLowerCase();
+  return isDgl && (sub.includes('executive officer') || /\beo\b/.test(sub));
+}
+
+function buildZoneScopeSql(reqUser, requestedZoneId) {
+  const targetZoneId =
+    isDindigulExecutiveOfficer(reqUser) && requestedZoneId && requestedZoneId !== 'All'
+      ? String(requestedZoneId).trim()
+      : reqUser.zoneId;
+
+  if (targetZoneId && targetZoneId.startsWith('dgl-blk-')) {
+    const blkSlug = targetZoneId.replace(/^dgl-blk-/, '');
+    const blk = DINDIGUL_BLOCKS.find((b) => b.blockId === targetZoneId);
+    const blkNameLower = blk ? blk.en.toLowerCase() : blkSlug;
+    return {
+      effectiveZoneId: targetZoneId,
+      clause: `(lower(r.district) = 'dindigul' AND (r.zoneId = ? OR r.zoneId LIKE ? OR lower(COALESCE(r.panchayatUnion, '')) LIKE ?))`,
+      params: [targetZoneId, `dgl-vp-${blkSlug}-%`, `%${blkNameLower}%`],
+    };
+  }
+
+  if (targetZoneId && targetZoneId.startsWith('dgl-vp-')) {
+    let vpName = null;
+    for (const blk of DINDIGUL_BLOCKS) {
+      const blkSlug = blk.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      if (targetZoneId.startsWith(`dgl-vp-${blkSlug}-`)) {
+        const vp = blk.panchayats.find((p) => {
+          const vpSlug = p.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+          return `dgl-vp-${blkSlug}-${vpSlug}` === targetZoneId;
+        });
+        if (vp) {
+          vpName = vp.en.toLowerCase();
+          break;
+        }
+      }
+    }
+    if (vpName) {
+      return {
+        effectiveZoneId: targetZoneId,
+        clause: `(lower(r.district) = 'dindigul' AND (r.zoneId = ? OR lower(r.zoneName) LIKE ?))`,
+        params: [targetZoneId, `%${vpName}%`],
+      };
+    }
+  }
+
+  if (targetZoneId && requestedZoneId && requestedZoneId !== 'All' && targetZoneId !== reqUser.zoneId) {
+    return {
+      effectiveZoneId: targetZoneId,
+      clause: 'r.zoneId = ?',
+      params: [targetZoneId],
+    };
+  }
+
+  if (reqUser.zoneId && reqUser.zoneName && reqUser.district) {
+    return {
+      effectiveZoneId: reqUser.zoneId,
+      clause:
+        '(r.zoneId = ? OR r.assignedOfficerId = ? OR (lower(r.zoneName) = lower(?) AND lower(r.district) = lower(?)))',
+      params: [reqUser.zoneId, reqUser.id, reqUser.zoneName, reqUser.district],
+    };
+  }
+  if (reqUser.zoneId) {
+    return {
+      effectiveZoneId: reqUser.zoneId,
+      clause: '(r.zoneId = ? OR r.assignedOfficerId = ?)',
+      params: [reqUser.zoneId, reqUser.id],
+    };
+  }
+  return {
+    effectiveZoneId: null,
+    clause: 'r.assignedOfficerId = ?',
+    params: [reqUser.id],
+  };
+}
+
 module.exports = {
   detectLocationAndZone,
   distanceMeters,
   computeSeverityScore,
   computeDbscanHotspots,
   computeOptimalBinPlacements,
+  isDindigulExecutiveOfficer,
+  buildZoneScopeSql,
 };

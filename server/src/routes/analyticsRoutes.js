@@ -2,7 +2,11 @@ const express = require('express');
 const db = require('../db');
 const { optionalAuth } = require('../middleware/auth');
 const { TN_DISTRICTS, TN_ZONES } = require('../data/tnZones');
-const { computeDbscanHotspots, computeOptimalBinPlacements } = require('../services/geoService');
+const {
+  computeDbscanHotspots,
+  computeOptimalBinPlacements,
+  buildZoneScopeSql,
+} = require('../services/geoService');
 
 const router = express.Router();
 
@@ -30,20 +34,13 @@ router.get('/summary', optionalAuth, (req, res) => {
     scopeDistrict = districtParam;
   }
 
+  const zoneParam = req.query.zoneId;
   let where = '';
   const params = [];
   if (req.user?.role === 'ZONE_OFFICER') {
-    if (req.user.zoneId && req.user.zoneName && req.user.district) {
-      where =
-        'WHERE (r.zoneId = ? OR r.assignedOfficerId = ? OR (lower(r.zoneName) = lower(?) AND lower(r.district) = lower(?)))';
-      params.push(req.user.zoneId, req.user.id, req.user.zoneName, req.user.district);
-    } else if (req.user.zoneId) {
-      where = 'WHERE (r.zoneId = ? OR r.assignedOfficerId = ?)';
-      params.push(req.user.zoneId, req.user.id);
-    } else {
-      where = 'WHERE r.assignedOfficerId = ?';
-      params.push(req.user.id);
-    }
+    const scopeSql = buildZoneScopeSql(req.user, zoneParam);
+    where = `WHERE ${scopeSql.clause}`;
+    params.push(...scopeSql.params);
   } else if (scopeDistrict) {
     where = 'WHERE lower(r.district) = lower(?)';
     params.push(scopeDistrict);

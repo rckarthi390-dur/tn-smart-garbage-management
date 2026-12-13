@@ -254,7 +254,7 @@ const TN_ZONES = [
   },
 ];
 
-function getZonesFeatureCollection(districtFilter = null) {
+function getZonesFeatureCollection(districtFilter = null, zoneIdFilter = null) {
   const filtered = districtFilter && districtFilter !== 'All'
     ? TN_ZONES.filter((z) => z.district.toLowerCase() === districtFilter.toLowerCase())
     : TN_ZONES;
@@ -285,7 +285,7 @@ function getZonesFeatureCollection(districtFilter = null) {
           shortName: blk.en,
           district: 'Dindigul',
           localBodyType: 'Panchayat Union (Block)',
-          officerTitle: 'Block Development Officer / Village Panchayat EO',
+          officerTitle: 'Executive Officer / Block Officer',
           wardRange: `${blk.panchayats.length} Village Panchayats: ${blk.panchayats
             .slice(0, 6)
             .map((p) => p.en)
@@ -297,6 +297,47 @@ function getZonesFeatureCollection(districtFilter = null) {
         },
         geometry: blk.geometry,
       });
+    }
+  }
+
+  if (zoneIdFilter && zoneIdFilter !== 'All') {
+    const exactMatches = features.filter((f) => f.properties.zoneId === zoneIdFilter);
+    if (exactMatches.length > 0) {
+      return { type: 'FeatureCollection', features: exactMatches };
+    }
+
+    // If a specific Village Panchayat (dgl-vp-<block>-<vp>) was selected, focus on its Block polygon with the Village Panchayat label
+    if (String(zoneIdFilter).startsWith('dgl-vp-')) {
+      for (const blk of DINDIGUL_BLOCKS) {
+        const blkSlug = blk.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        if (zoneIdFilter.startsWith(`dgl-vp-${blkSlug}-`)) {
+          const vp = blk.panchayats.find((p) => {
+            const vpSlug = p.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+            return `dgl-vp-${blkSlug}-${vpSlug}` === zoneIdFilter;
+          });
+          return {
+            type: 'FeatureCollection',
+            features: [
+              {
+                type: 'Feature',
+                properties: {
+                  zoneId: zoneIdFilter,
+                  name: vp ? `${vp.en} Village Panchayat (${vp.ta})` : `${blk.en} Panchayat Union`,
+                  shortName: vp ? vp.en : blk.en,
+                  district: 'Dindigul',
+                  localBodyType: 'Village Panchayat (கிராம ஊராட்சி)',
+                  officerTitle: 'Executive Officer (EO)',
+                  wardRange: `${blk.en} Block (${blk.ta})`,
+                  color: blk.color,
+                  hq: blk.hq,
+                  isBlock: false,
+                },
+                geometry: blk.geometry,
+              },
+            ],
+          };
+        }
+      }
     }
   }
 

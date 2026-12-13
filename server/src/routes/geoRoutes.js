@@ -14,8 +14,8 @@ router.get('/districts', (req, res) => {
 });
 
 router.get('/zones', (req, res) => {
-  const { district } = req.query;
-  res.json(getZonesFeatureCollection(district));
+  const { district, zoneId } = req.query;
+  res.json(getZonesFeatureCollection(district, zoneId));
 });
 
 router.get('/dindigul-panchayats', (req, res) => {
