@@ -44,6 +44,10 @@ export default function OfficerDashboard({ user }) {
   const isStateAdmin = user.role === 'STATE_ADMIN';
   const isDistrictAdmin = user.role === 'DISTRICT_ADMIN';
   const isZoneOfficer = user.role === 'ZONE_OFFICER';
+  const isExecutiveOfficer =
+    isZoneOfficer &&
+    ((user.officerSubRole || '').toLowerCase().includes('executive officer') ||
+      /\beo\b/i.test(user.officerSubRole || ''));
 
   const [districts, setDistricts] = useState([]);
   const [selectedDistrict, setSelectedDistrict] = useState(
@@ -185,6 +189,26 @@ export default function OfficerDashboard({ user }) {
   });
   const [savingEditOfficer, setSavingEditOfficer] = useState(false);
 
+  // Executive Officer (EO) ONLY: Create / Edit / Remove Sanitation Worker login access
+  const [zoneWorkers, setZoneWorkers] = useState([]);
+  const [newWorkerForm, setNewWorkerForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    phone: '',
+  });
+  const [creatingWorker, setCreatingWorker] = useState(false);
+  const [workerFormError, setWorkerFormError] = useState('');
+  const [createdWorkerCreds, setCreatedWorkerCreds] = useState(null);
+  const [editingWorkerId, setEditingWorkerId] = useState(null);
+  const [editWorkerForm, setEditWorkerForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    phone: '',
+  });
+  const [savingEditWorker, setSavingEditWorker] = useState(false);
+
   async function loadNotifications({ silent = false } = {}) {
     try {
       const res = await apiFetch('/api/reports/notifications');
@@ -236,9 +260,12 @@ export default function OfficerDashboard({ user }) {
         isDistrictAdmin || isStateAdmin
           ? apiFetch('/api/auth/zone-officers').catch(() => ({ zoneOfficers: [] }))
           : Promise.resolve({ zoneOfficers: [] }),
+        isExecutiveOfficer
+          ? apiFetch('/api/auth/workers').catch(() => ({ workers: [] }))
+          : Promise.resolve({ workers: [] }),
       ];
 
-      const [distRes, zoneRes, repRes, wrkRes, anaRes, daRes, zoRes] = await Promise.all(calls);
+      const [distRes, zoneRes, repRes, wrkRes, anaRes, daRes, zoRes, eoWrkRes] = await Promise.all(calls);
 
       setDistricts(distRes.districts || []);
       setZonesGeoJson(zoneRes);
@@ -247,6 +274,7 @@ export default function OfficerDashboard({ user }) {
       setAnalytics(anaRes);
       setDistrictAdmins(daRes.districtAdmins || []);
       setZoneOfficers(zoRes.zoneOfficers || []);
+      setZoneWorkers(eoWrkRes.workers || []);
     } catch (err) {
       console.error(err);
       setTimeout(() => {
@@ -284,7 +312,12 @@ export default function OfficerDashboard({ user }) {
         .then((res) => setDistrictAdmins(res.districtAdmins || []))
         .catch((err) => setAdminFormError(err.message));
     }
-  }, [activeTab, isDistrictAdmin, isStateAdmin]);
+    if (activeTab === 'sanitation-workers' && isExecutiveOfficer) {
+      apiFetch('/api/auth/workers')
+        .then((res) => setZoneWorkers(res.workers || []))
+        .catch((err) => setWorkerFormError(err.message));
+    }
+  }, [activeTab, isDistrictAdmin, isStateAdmin, isExecutiveOfficer]);
 
   const mapCenter = useMemo(() => {
     if (isZoneOfficer && zonesGeoJson?.features?.length) {
@@ -539,6 +572,90 @@ export default function OfficerDashboard({ user }) {
       setToast(res.message);
       setZoneOfficers((prev) => prev.filter((o) => o.id !== id));
       if (editingOfficerId === id) setEditingOfficerId(null);
+      loadAll();
+    } catch (err) {
+      setToast(err.message);
+    }
+  }
+
+  async function handleCreateWorker(e) {
+    e.preventDefault();
+    setWorkerFormError('');
+    setCreatedWorkerCreds(null);
+    setCreatingWorker(true);
+    try {
+      const res = await apiFetch('/api/auth/workers', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newWorkerForm.name,
+          email: newWorkerForm.email,
+          password: newWorkerForm.password,
+          phone: newWorkerForm.phone,
+        }),
+      });
+
+      setCreatedWorkerCreds({
+        name: res.worker.name,
+        zone: res.worker.zoneName || user.zoneName || user.district,
+        email: res.worker.email,
+        password: newWorkerForm.password,
+      });
+      setZoneWorkers((prev) => [res.worker, ...prev]);
+      setToast(res.message);
+      setNewWorkerForm({
+        name: '',
+        email: '',
+        password: '',
+        phone: '',
+      });
+      loadAll();
+    } catch (err) {
+      setWorkerFormError(err.message);
+    } finally {
+      setCreatingWorker(false);
+    }
+  }
+
+  function startEditWorker(w) {
+    setWorkerFormError('');
+    setEditingWorkerId(w.id);
+    setEditWorkerForm({
+      name: w.name || '',
+      email: w.email || '',
+      password: '',
+      phone: w.phone || '',
+    });
+  }
+
+  async function handleSaveEditWorker(e) {
+    e.preventDefault();
+    if (!editingWorkerId) return;
+    setSavingEditWorker(true);
+    setWorkerFormError('');
+    try {
+      const res = await apiFetch(`/api/auth/workers/${editingWorkerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(editWorkerForm),
+      });
+      setToast(res.message);
+      setZoneWorkers((prev) =>
+        prev.map((w) => (w.id === editingWorkerId ? { ...w, ...res.worker } : w))
+      );
+      setEditingWorkerId(null);
+      loadAll();
+    } catch (err) {
+      setWorkerFormError(err.message);
+    } finally {
+      setSavingEditWorker(false);
+    }
+  }
+
+  async function handleRemoveWorker(id) {
+    try {
+      const res = await apiFetch(`/api/auth/workers/${id}`, { method: 'DELETE' });
+      setToast(res.message);
+      setZoneWorkers((prev) => prev.filter((w) => w.id !== id));
+      if (editingWorkerId === id) setEditingWorkerId(null);
       loadAll();
     } catch (err) {
       setToast(err.message);
@@ -801,6 +918,19 @@ export default function OfficerDashboard({ user }) {
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               EO &amp; SI ({zoneOfficers.length})
+            </button>
+          )}
+          {isExecutiveOfficer && (
+            <button
+              onClick={() => setActiveTab('sanitation-workers')}
+              className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+                activeTab === 'sanitation-workers'
+                  ? 'bg-white text-amber-800 shadow-sm'
+                  : 'text-slate-600'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              Workers ({zoneWorkers.length})
             </button>
           )}
         </div>
@@ -1985,6 +2115,266 @@ export default function OfficerDashboard({ user }) {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'sanitation-workers' && isExecutiveOfficer && (
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
+          {/* Create Sanitation Worker Login Access (EO ONLY) */}
+          <div className="lg:col-span-2 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div>
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Add Sanitation Worker</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Create mobile login access for field Sanitation Workers under{' '}
+                <span className="font-semibold text-slate-700">{user.zoneName || user.district}</span>.
+              </p>
+            </div>
+
+            {workerFormError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {workerFormError}
+              </div>
+            )}
+
+            {createdWorkerCreds && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5">
+                <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                  <span>Sanitation Worker Access Created</span>
+                </div>
+                <div className="text-emerald-800">
+                  {createdWorkerCreds.name} • {createdWorkerCreds.zone}
+                </div>
+                <div className="font-mono text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 text-slate-800 break-all">
+                  Email: {createdWorkerCreds.email}
+                  <br />
+                  Password: {createdWorkerCreds.password}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(
+                      `TN CleanSmart Sanitation Worker Login\nZone: ${createdWorkerCreds.zone}\nEmail: ${createdWorkerCreds.email}\nPassword: ${createdWorkerCreds.password}`
+                    );
+                    setToast('Sanitation Worker login credentials copied!');
+                  }}
+                  className="inline-flex items-center gap-1 text-emerald-800 font-semibold hover:underline"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Login Credentials
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateWorker} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Assigned Town Panchayat / Zone
+                </label>
+                <div className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 break-words">
+                  {user.zoneName || user.district} ({user.district})
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Sanitation Worker Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newWorkerForm.name}
+                  onChange={(e) => setNewWorkerForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g., M. Selvam"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Login Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={newWorkerForm.email}
+                    onChange={(e) => setNewWorkerForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="worker.zone@tn.gov.in"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Password *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={4}
+                    value={newWorkerForm.password}
+                    onChange={(e) => setNewWorkerForm((p) => ({ ...p, password: e.target.value }))}
+                    placeholder="Min 4 chars"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Mobile Phone (Optional)
+                </label>
+                <input
+                  type="tel"
+                  value={newWorkerForm.phone}
+                  onChange={(e) => setNewWorkerForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="9842111222"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingWorker}
+                className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-sm font-bold shadow-sm transition"
+              >
+                {creatingWorker ? 'Creating Worker Access...' : 'Create Worker Access'}
+              </button>
+            </form>
+          </div>
+
+          {/* Zone Sanitation Workers Directory */}
+          <div className="lg:col-span-3 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+              <UserCheck className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                {user.zoneName || user.district} Sanitation Workers ({zoneWorkers.length})
+              </span>
+            </h3>
+
+            {zoneWorkers.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                No sanitation workers registered in this zone yet. Use the form to create worker login access.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {zoneWorkers.map((w) => (
+                  <div key={w.id} className="py-3 text-xs space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-slate-900 text-sm break-words">{w.name}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                            Sanitation Worker
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[11px]">
+                            {w.activeTasks || 0} active
+                          </span>
+                        </div>
+                        <div className="text-slate-600 break-words">{w.zoneName}</div>
+                        <div className="font-mono text-[11px] text-slate-500 break-all">
+                          Login: {w.email}
+                          {w.phone ? ` • 📞 ${w.phone}` : ''}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditWorker(w)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Edit
+                        </button>
+
+                        {!w.demoKey && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveWorker(w.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {editingWorkerId === w.id && (
+                      <form
+                        onSubmit={handleSaveEditWorker}
+                        className="p-3.5 rounded-xl bg-slate-50 border border-amber-200 space-y-3"
+                      >
+                        <div className="text-xs font-bold text-amber-900">
+                          Edit Sanitation Worker Account
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <input
+                            type="text"
+                            required
+                            value={editWorkerForm.name}
+                            onChange={(e) =>
+                              setEditWorkerForm((p) => ({ ...p, name: e.target.value }))
+                            }
+                            placeholder="Worker Name"
+                            className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                          <input
+                            type="email"
+                            required
+                            value={editWorkerForm.email}
+                            onChange={(e) =>
+                              setEditWorkerForm((p) => ({ ...p, email: e.target.value }))
+                            }
+                            placeholder="Login Email"
+                            className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={editWorkerForm.password}
+                            onChange={(e) =>
+                              setEditWorkerForm((p) => ({ ...p, password: e.target.value }))
+                            }
+                            placeholder="New Password (optional)"
+                            className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                          <input
+                            type="tel"
+                            value={editWorkerForm.phone}
+                            onChange={(e) =>
+                              setEditWorkerForm((p) => ({ ...p, phone: e.target.value }))
+                            }
+                            placeholder="Mobile Phone"
+                            className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="submit"
+                            disabled={savingEditWorker}
+                            className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold"
+                          >
+                            {savingEditWorker ? 'Saving...' : 'Save Changes'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingWorkerId(null)}
+                            className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

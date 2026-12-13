@@ -238,7 +238,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
               >
                 <div className="text-xs text-slate-600">
-                  District Admins, EOs &amp; Sanitary Inspectors created by higher officials can sign in here with their Email &amp; Password.
+                  District Admins, EOs, Sanitary Inspectors &amp; Sanitation Workers created by higher officials can sign in here with their Email &amp; Password.
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div>

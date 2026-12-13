@@ -11,6 +11,27 @@ function sanitizeUser(user) {
   return safe;
 }
 
+function isExecutiveOfficerSubRole(subRole) {
+  const val = String(subRole || '').toLowerCase();
+  return val.includes('executive officer') || /\beo\b/.test(val);
+}
+
+function requireExecutiveOfficer(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  const actor = db
+    .prepare('SELECT id, role, officerSubRole, district, zoneId, zoneName FROM users WHERE id = ?')
+    .get(req.user.id);
+  if (!actor || actor.role !== 'ZONE_OFFICER' || !isExecutiveOfficerSubRole(actor.officerSubRole)) {
+    return res.status(403).json({
+      error: 'Access denied. Only Executive Officers (EO) can manage Sanitation Worker logins',
+    });
+  }
+  req.eoActor = actor;
+  next();
+}
+
 router.get('/demo-accounts', (req, res) => {
   const featuredKeys = [
     'citizen',
@@ -419,6 +440,172 @@ router.delete('/zone-officers/:id', authenticate, requireRole('DISTRICT_ADMIN', 
   db.prepare(`DELETE FROM users WHERE id = ?`).run(targetId);
 
   res.json({ message: `Removed ${target.officerSubRole} access for ${target.email}` });
+});
+
+// Executive Officer (EO) ONLY: list Sanitation Workers in their Town Panchayat / Zone
+router.get('/workers', authenticate, requireExecutiveOfficer, (req, res) => {
+  const actor = req.eoActor;
+  const workers = actor.zoneId
+    ? db
+        .prepare(
+          `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+           FROM users WHERE role = 'WORKER' AND zoneId = ?
+           ORDER BY datetime(createdAt) DESC, id DESC`
+        )
+        .all(actor.zoneId)
+    : db
+        .prepare(
+          `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+           FROM users WHERE role = 'WORKER' AND district = ?
+           ORDER BY datetime(createdAt) DESC, id DESC`
+        )
+        .all(actor.district);
+
+  const countStmt = db.prepare(
+    `SELECT COUNT(*) AS activeTasks FROM reports WHERE assignedWorkerId = ? AND status = 'Assigned'`
+  );
+  const enriched = workers.map((w) => ({
+    ...w,
+    activeTasks: countStmt.get(w.id)?.activeTasks || 0,
+  }));
+
+  res.json({ workers: enriched });
+});
+
+// Executive Officer (EO) ONLY: create Sanitation Worker login access in their Town Panchayat / Zone
+router.post('/workers', authenticate, requireExecutiveOfficer, (req, res) => {
+  const actor = req.eoActor;
+  const { name, email, password, phone = '' } = req.body || {};
+
+  if (!name || !email || !password) {
+    return res.status(400).json({
+      error: 'Worker Name, Login Email, and Password are required',
+    });
+  }
+  if (String(password).length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  }
+
+  const existing = db
+    .prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
+    .get(String(email).trim());
+  if (existing) {
+    return res.status(409).json({ error: 'An account with this email already exists' });
+  }
+
+  const passwordHash = bcrypt.hashSync(String(password), 8);
+  const info = db
+    .prepare(
+      `INSERT INTO users (name, email, passwordHash, role, officerSubRole, district, zoneId, zoneName, phone)
+       VALUES (?, ?, ?, 'WORKER', 'Sanitation Worker', ?, ?, ?, ?)`
+    )
+    .run(
+      String(name).trim(),
+      String(email).trim().toLowerCase(),
+      passwordHash,
+      actor.district || 'Dindigul',
+      actor.zoneId || null,
+      actor.zoneName || `${actor.district || 'TN'} Zone`,
+      String(phone).trim()
+    );
+
+  const created = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({
+    message: `Sanitation Worker login created for ${actor.zoneName || actor.district}`,
+    worker: { ...sanitizeUser(created), activeTasks: 0 },
+  });
+});
+
+// Executive Officer (EO) ONLY: update Sanitation Worker account in their Zone
+router.patch('/workers/:id', authenticate, requireExecutiveOfficer, (req, res) => {
+  const actor = req.eoActor;
+  const targetId = Number(req.params.id);
+  const target = db
+    .prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`)
+    .get(targetId);
+
+  if (!target) {
+    return res.status(404).json({ error: 'Sanitation Worker account not found' });
+  }
+  if (
+    (actor.zoneId && target.zoneId !== actor.zoneId) ||
+    (!actor.zoneId && actor.district && target.district !== actor.district)
+  ) {
+    return res.status(403).json({ error: 'Cannot edit sanitation workers outside your zone' });
+  }
+
+  const { name, email, password, phone } = req.body || {};
+  const nextName = name !== undefined ? String(name).trim() : target.name;
+  const nextEmail = email !== undefined ? String(email).trim().toLowerCase() : target.email;
+  const nextPhone = phone !== undefined ? String(phone).trim() : target.phone || '';
+
+  if (!nextName || !nextEmail) {
+    return res.status(400).json({ error: 'Worker Name and Login Email are required' });
+  }
+
+  const duplicate = db
+    .prepare('SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?')
+    .get(nextEmail, targetId);
+  if (duplicate) {
+    return res.status(409).json({ error: 'Another account already uses this email' });
+  }
+
+  if (password && String(password).trim().length > 0) {
+    if (String(password).trim().length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters' });
+    }
+    const nextHash = bcrypt.hashSync(String(password).trim(), 8);
+    db.prepare(
+      `UPDATE users
+       SET name = ?, email = ?, passwordHash = ?, phone = ?
+       WHERE id = ?`
+    ).run(nextName, nextEmail, nextHash, nextPhone, targetId);
+  } else {
+    db.prepare(
+      `UPDATE users
+       SET name = ?, email = ?, phone = ?
+       WHERE id = ?`
+    ).run(nextName, nextEmail, nextPhone, targetId);
+  }
+
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
+  const activeTasks =
+    db
+      .prepare(`SELECT COUNT(*) AS activeTasks FROM reports WHERE assignedWorkerId = ? AND status = 'Assigned'`)
+      .get(targetId)?.activeTasks || 0;
+
+  res.json({
+    message: `Updated Sanitation Worker ${updated.name}`,
+    worker: { ...sanitizeUser(updated), activeTasks },
+  });
+});
+
+// Executive Officer (EO) ONLY: remove custom-created Sanitation Worker account
+router.delete('/workers/:id', authenticate, requireExecutiveOfficer, (req, res) => {
+  const actor = req.eoActor;
+  const targetId = Number(req.params.id);
+  const target = db
+    .prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`)
+    .get(targetId);
+
+  if (!target) {
+    return res.status(404).json({ error: 'Sanitation Worker account not found' });
+  }
+  if (
+    (actor.zoneId && target.zoneId !== actor.zoneId) ||
+    (!actor.zoneId && actor.district && target.district !== actor.district)
+  ) {
+    return res.status(403).json({ error: 'Cannot remove sanitation workers outside your zone' });
+  }
+  if (target.demoKey) {
+    return res.status(400).json({ error: 'Default demo sanitation worker accounts cannot be removed' });
+  }
+
+  db.prepare(`UPDATE reports SET assignedWorkerId = NULL WHERE assignedWorkerId = ?`).run(targetId);
+  db.prepare(`DELETE FROM notifications WHERE recipientUserId = ?`).run(targetId);
+  db.prepare(`DELETE FROM users WHERE id = ?`).run(targetId);
+
+  res.json({ message: `Removed Sanitation Worker access for ${target.email}` });
 });
 
 module.exports = router;
