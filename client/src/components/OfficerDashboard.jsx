@@ -293,7 +293,7 @@ export default function OfficerDashboard({ user }) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-hidden">
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -466,11 +466,11 @@ export default function OfficerDashboard({ user }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex p-1 rounded-xl bg-slate-200/70">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-200/70 w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('map')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`flex-1 sm:flex-initial text-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
               activeTab === 'map' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
@@ -478,7 +478,7 @@ export default function OfficerDashboard({ user }) {
           </button>
           <button
             onClick={() => setActiveTab('queue')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`flex-1 sm:flex-initial text-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
               activeTab === 'queue' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
@@ -486,39 +486,39 @@ export default function OfficerDashboard({ user }) {
           </button>
           <button
             onClick={() => setActiveTab('resolved')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
               activeTab === 'resolved' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             Resolved ({resolvedReports.length})
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
               activeTab === 'analytics' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
-            <BarChart3 className="w-3.5 h-3.5" />
-            Analytics &amp; AI Planner
+            <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+            Analytics &amp; AI
           </button>
           {isStateAdmin && (
             <button
               onClick={() => setActiveTab('district-admins')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
                 activeTab === 'district-admins'
                   ? 'bg-white text-indigo-800 shadow-sm'
                   : 'text-slate-600'
               }`}
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
               District Admins ({districtAdmins.length})
             </button>
           )}
         </div>
 
         {activeTab === 'map' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               onClick={() => setShowZones((s) => !s)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
