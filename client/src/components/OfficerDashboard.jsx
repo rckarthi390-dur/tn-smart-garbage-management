@@ -59,6 +59,7 @@ export default function OfficerDashboard({ user }) {
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
   const [workers, setWorkers] = useState([]);
   const [districtAdmins, setDistrictAdmins] = useState([]);
+  const [zoneOfficers, setZoneOfficers] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [liveNotifBanner, setLiveNotifBanner] = useState(null);
@@ -94,6 +95,32 @@ export default function OfficerDashboard({ user }) {
     phone: '',
   });
   const [savingEditAdmin, setSavingEditAdmin] = useState(false);
+
+  // District Admin: Create / Edit / Remove EO & Sanitary Inspector login access
+  const [newOfficerForm, setNewOfficerForm] = useState({
+    name: '',
+    officerSubRole: 'Executive Officer (EO)',
+    zoneId: '',
+    zoneName: '',
+    customZoneName: '',
+    email: '',
+    password: '',
+    phone: '',
+  });
+  const [creatingOfficer, setCreatingOfficer] = useState(false);
+  const [officerFormError, setOfficerFormError] = useState('');
+  const [createdOfficerCreds, setCreatedOfficerCreds] = useState(null);
+  const [editingOfficerId, setEditingOfficerId] = useState(null);
+  const [editOfficerForm, setEditOfficerForm] = useState({
+    name: '',
+    officerSubRole: 'Executive Officer (EO)',
+    zoneId: '',
+    zoneName: '',
+    email: '',
+    password: '',
+    phone: '',
+  });
+  const [savingEditOfficer, setSavingEditOfficer] = useState(false);
 
   async function loadNotifications({ silent = false } = {}) {
     try {
@@ -143,9 +170,12 @@ export default function OfficerDashboard({ user }) {
         isStateAdmin || isDistrictAdmin
           ? apiFetch('/api/reports/district-admins').catch(() => ({ districtAdmins: [] }))
           : Promise.resolve({ districtAdmins: [] }),
+        isDistrictAdmin || isStateAdmin
+          ? apiFetch('/api/auth/zone-officers').catch(() => ({ zoneOfficers: [] }))
+          : Promise.resolve({ zoneOfficers: [] }),
       ];
 
-      const [distRes, zoneRes, repRes, wrkRes, anaRes, daRes] = await Promise.all(calls);
+      const [distRes, zoneRes, repRes, wrkRes, anaRes, daRes, zoRes] = await Promise.all(calls);
 
       setDistricts(distRes.districts || []);
       setZonesGeoJson(zoneRes);
@@ -153,6 +183,7 @@ export default function OfficerDashboard({ user }) {
       setWorkers(wrkRes.workers || []);
       setAnalytics(anaRes);
       setDistrictAdmins(daRes.districtAdmins || []);
+      setZoneOfficers(zoRes.zoneOfficers || []);
     } catch (err) {
       console.error(err);
       setTimeout(() => {
@@ -314,6 +345,117 @@ export default function OfficerDashboard({ user }) {
       setAdminFormError(err.message);
     } finally {
       setSavingEditAdmin(false);
+    }
+  }
+
+  const districtZonesList = useMemo(() => {
+    return (zonesGeoJson?.features || []).map((f) => f.properties);
+  }, [zonesGeoJson]);
+
+  async function handleCreateZoneOfficer(e) {
+    e.preventDefault();
+    setOfficerFormError('');
+    setCreatedOfficerCreds(null);
+    setCreatingOfficer(true);
+    try {
+      const isCustom = newOfficerForm.zoneId === '__custom__';
+      const chosenZone = districtZonesList.find((z) => z.zoneId === newOfficerForm.zoneId);
+      const finalZoneName = isCustom
+        ? newOfficerForm.customZoneName.trim()
+        : chosenZone?.name || newOfficerForm.zoneName.trim();
+
+      if (!finalZoneName) {
+        setOfficerFormError('Please select a Zone or enter a Town Panchayat / Ward name');
+        setCreatingOfficer(false);
+        return;
+      }
+
+      const res = await apiFetch('/api/auth/zone-officers', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newOfficerForm.name,
+          officerSubRole: newOfficerForm.officerSubRole,
+          zoneId: isCustom ? '' : chosenZone?.zoneId || newOfficerForm.zoneId,
+          zoneName: finalZoneName,
+          district: user.district || 'Dindigul',
+          email: newOfficerForm.email,
+          password: newOfficerForm.password,
+          phone: newOfficerForm.phone,
+        }),
+      });
+
+      setCreatedOfficerCreds({
+        name: res.zoneOfficer.name,
+        role: res.zoneOfficer.officerSubRole,
+        zone: res.zoneOfficer.zoneName,
+        email: res.zoneOfficer.email,
+        password: newOfficerForm.password,
+      });
+      setToast(res.message);
+      setNewOfficerForm({
+        name: '',
+        officerSubRole: newOfficerForm.officerSubRole,
+        zoneId: '',
+        zoneName: '',
+        customZoneName: '',
+        email: '',
+        password: '',
+        phone: '',
+      });
+      loadAll();
+    } catch (err) {
+      setOfficerFormError(err.message);
+    } finally {
+      setCreatingOfficer(false);
+    }
+  }
+
+  function startEditOfficer(zo) {
+    setOfficerFormError('');
+    setEditingOfficerId(zo.id);
+    setEditOfficerForm({
+      name: zo.name || '',
+      officerSubRole: zo.officerSubRole || 'Executive Officer (EO)',
+      zoneId: zo.zoneId || '',
+      zoneName: zo.zoneName || '',
+      email: zo.email || '',
+      password: '',
+      phone: zo.phone || '',
+    });
+  }
+
+  async function handleSaveEditOfficer(e) {
+    e.preventDefault();
+    if (!editingOfficerId) return;
+    setSavingEditOfficer(true);
+    setOfficerFormError('');
+    try {
+      const matched = districtZonesList.find((z) => z.zoneId === editOfficerForm.zoneId);
+      const res = await apiFetch(`/api/auth/zone-officers/${editingOfficerId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...editOfficerForm,
+          zoneName: matched ? matched.name : editOfficerForm.zoneName,
+        }),
+      });
+      setToast(res.message);
+      setEditingOfficerId(null);
+      loadAll();
+    } catch (err) {
+      setOfficerFormError(err.message);
+    } finally {
+      setSavingEditOfficer(false);
+    }
+  }
+
+  async function handleRemoveZoneOfficer(id) {
+    try {
+      const res = await apiFetch(`/api/auth/zone-officers/${id}`, { method: 'DELETE' });
+      setToast(res.message);
+      if (editingOfficerId === id) setEditingOfficerId(null);
+      loadAll();
+    } catch (err) {
+      setToast(err.message);
     }
   }
 
@@ -558,6 +700,19 @@ export default function OfficerDashboard({ user }) {
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               District Admins ({districtAdmins.length})
+            </button>
+          )}
+          {isDistrictAdmin && (
+            <button
+              onClick={() => setActiveTab('zone-officers')}
+              className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+                activeTab === 'zone-officers'
+                  ? 'bg-white text-teal-800 shadow-sm'
+                  : 'text-slate-600'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              EO &amp; SI ({zoneOfficers.length})
             </button>
           )}
         </div>
@@ -1398,6 +1553,340 @@ export default function OfficerDashboard({ user }) {
                         <button
                           type="button"
                           onClick={() => setEditingAdminId(null)}
+                          className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'zone-officers' && isDistrictAdmin && (
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5">
+          {/* Create EO / SI Access Form */}
+          <div className="lg:col-span-2 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div>
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-teal-600 shrink-0" />
+                <span>Add EO / Sanitary Inspector ({user.district})</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Create login access for a Town Panchayat Executive Officer (EO) or Corporation Sanitary
+                Inspector (SI) in {user.district} District.
+              </p>
+            </div>
+
+            {officerFormError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {officerFormError}
+              </div>
+            )}
+
+            {createdOfficerCreds && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5">
+                <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                  <span>{createdOfficerCreds.role} Access Created</span>
+                </div>
+                <div className="text-emerald-800">{createdOfficerCreds.zone}</div>
+                <div className="font-mono text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 text-slate-800 break-all">
+                  Email: {createdOfficerCreds.email}
+                  <br />
+                  Password: {createdOfficerCreds.password}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(
+                      `TN CleanSmart ${createdOfficerCreds.role} Login\nZone: ${createdOfficerCreds.zone}\nEmail: ${createdOfficerCreds.email}\nPassword: ${createdOfficerCreds.password}`
+                    );
+                    setToast('EO / SI login credentials copied!');
+                  }}
+                  className="inline-flex items-center gap-1 text-emerald-800 font-semibold hover:underline"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Login Credentials
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateZoneOfficer} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Officer Role Type *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {['Executive Officer (EO)', 'Sanitary Inspector (SI)'].map((roleOption) => (
+                    <button
+                      key={roleOption}
+                      type="button"
+                      onClick={() =>
+                        setNewOfficerForm((p) => ({ ...p, officerSubRole: roleOption }))
+                      }
+                      className={`px-2.5 py-2 rounded-xl border text-xs font-bold text-center transition ${
+                        newOfficerForm.officerSubRole === roleOption
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {roleOption.includes('EO') ? 'EO (Town Panchayat)' : 'SI (Sanitary Inspector)'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Officer Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newOfficerForm.name}
+                  onChange={(e) => setNewOfficerForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g., S. Murugesan"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Assigned Zone / Town Panchayat *
+                </label>
+                <select
+                  required
+                  value={newOfficerForm.zoneId}
+                  onChange={(e) => setNewOfficerForm((p) => ({ ...p, zoneId: e.target.value }))}
+                  className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="">-- Select {user.district} Zone / Town Panchayat --</option>
+                  {districtZonesList.map((z) => (
+                    <option key={z.zoneId} value={z.zoneId}>
+                      {z.name} ({z.localBodyType})
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Custom Town Panchayat / Ward</option>
+                </select>
+              </div>
+
+              {newOfficerForm.zoneId === '__custom__' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Custom Town Panchayat / Ward Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newOfficerForm.customZoneName}
+                    onChange={(e) =>
+                      setNewOfficerForm((p) => ({ ...p, customZoneName: e.target.value }))
+                    }
+                    placeholder={`e.g., Nilakottai Town Panchayat`}
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Login Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={newOfficerForm.email}
+                    onChange={(e) => setNewOfficerForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="eo.zone@tn.gov.in"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Password *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={4}
+                    value={newOfficerForm.password}
+                    onChange={(e) => setNewOfficerForm((p) => ({ ...p, password: e.target.value }))}
+                    placeholder="Min 4 chars"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Official Phone (Optional)
+                </label>
+                <input
+                  type="tel"
+                  value={newOfficerForm.phone}
+                  onChange={(e) => setNewOfficerForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="9842111222"
+                  className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingOfficer}
+                className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-bold shadow-sm transition"
+              >
+                {creatingOfficer ? 'Creating Officer Access...' : 'Create EO / SI Access'}
+              </button>
+            </form>
+          </div>
+
+          {/* Active EOs & SIs Directory */}
+          <div className="lg:col-span-3 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-teal-600 shrink-0" />
+              <span>{user.district} District EOs &amp; Sanitary Inspectors ({zoneOfficers.length})</span>
+            </h3>
+
+            <div className="divide-y divide-slate-100">
+              {zoneOfficers.map((zo) => (
+                <div key={zo.id} className="py-3 text-xs space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-slate-900 text-sm break-words">{zo.name}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full border font-semibold text-[11px] ${
+                            (zo.officerSubRole || '').includes('EO')
+                              ? 'bg-orange-50 text-orange-800 border-orange-200'
+                              : 'bg-sky-50 text-sky-800 border-sky-200'
+                          }`}
+                        >
+                          {zo.officerSubRole}
+                        </span>
+                      </div>
+                      <div className="text-slate-600 break-words">{zo.zoneName}</div>
+                      <div className="font-mono text-[11px] text-slate-500 break-all">
+                        Login: {zo.email}
+                        {zo.phone ? ` • 📞 ${zo.phone}` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => startEditOfficer(zo)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+
+                      {!zo.demoKey && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveZoneOfficer(zo.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {editingOfficerId === zo.id && (
+                    <form
+                      onSubmit={handleSaveEditOfficer}
+                      className="p-3.5 rounded-xl bg-slate-50 border border-teal-200 space-y-3"
+                    >
+                      <div className="text-xs font-bold text-teal-900">
+                        Edit EO / Sanitary Inspector Account
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          required
+                          value={editOfficerForm.name}
+                          onChange={(e) =>
+                            setEditOfficerForm((p) => ({ ...p, name: e.target.value }))
+                          }
+                          placeholder="Officer Name"
+                          className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                        <select
+                          value={editOfficerForm.officerSubRole}
+                          onChange={(e) =>
+                            setEditOfficerForm((p) => ({ ...p, officerSubRole: e.target.value }))
+                          }
+                          className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                        >
+                          <option value="Executive Officer (EO)">Executive Officer (EO)</option>
+                          <option value="Sanitary Inspector (SI)">Sanitary Inspector (SI)</option>
+                        </select>
+                        <select
+                          value={editOfficerForm.zoneId}
+                          onChange={(e) =>
+                            setEditOfficerForm((p) => ({ ...p, zoneId: e.target.value }))
+                          }
+                          className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                        >
+                          {!districtZonesList.some((z) => z.zoneId === editOfficerForm.zoneId) && (
+                            <option value={editOfficerForm.zoneId}>
+                              {editOfficerForm.zoneName}
+                            </option>
+                          )}
+                          {districtZonesList.map((z) => (
+                            <option key={z.zoneId} value={z.zoneId}>
+                              {z.name}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="email"
+                          required
+                          value={editOfficerForm.email}
+                          onChange={(e) =>
+                            setEditOfficerForm((p) => ({ ...p, email: e.target.value }))
+                          }
+                          placeholder="Login Email"
+                          className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={editOfficerForm.password}
+                          onChange={(e) =>
+                            setEditOfficerForm((p) => ({ ...p, password: e.target.value }))
+                          }
+                          placeholder="New Password (optional)"
+                          className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                        <input
+                          type="tel"
+                          value={editOfficerForm.phone}
+                          onChange={(e) =>
+                            setEditOfficerForm((p) => ({ ...p, phone: e.target.value }))
+                          }
+                          placeholder="Phone"
+                          className="w-full min-w-0 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="submit"
+                          disabled={savingEditOfficer}
+                          className="px-4 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold"
+                        >
+                          {savingEditOfficer ? 'Saving...' : 'Save Changes'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingOfficerId(null)}
                           className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold"
                         >
                           Cancel

@@ -236,4 +236,189 @@ router.delete('/district-admins/:id', authenticate, requireRole('STATE_ADMIN'), 
   res.json({ message: `Revoked District Admin access for ${target.email}` });
 });
 
+// District Admin (or State Admin): list Zone Officers (EO & Sanitary Inspectors)
+router.get('/zone-officers', authenticate, requireRole('DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
+  const scopeDistrict =
+    req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
+      ? req.user.district
+      : req.query.district && req.query.district !== 'All'
+      ? req.query.district
+      : null;
+
+  const officers = scopeDistrict
+    ? db
+        .prepare(
+          `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+           FROM users WHERE role = 'ZONE_OFFICER' AND district = ?
+           ORDER BY datetime(createdAt) DESC, id DESC`
+        )
+        .all(scopeDistrict)
+    : db
+        .prepare(
+          `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+           FROM users WHERE role = 'ZONE_OFFICER'
+           ORDER BY datetime(createdAt) DESC, id DESC`
+        )
+        .all();
+
+  res.json({ zoneOfficers: officers });
+});
+
+// District Admin (or State Admin): create EO or Sanitary Inspector login access
+router.post('/zone-officers', authenticate, requireRole('DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
+  const {
+    name,
+    email,
+    password,
+    officerSubRole = 'Executive Officer (EO)',
+    zoneId,
+    zoneName,
+    district: bodyDistrict,
+    phone = '',
+  } = req.body || {};
+
+  const targetDistrict =
+    req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
+      ? req.user.district
+      : String(bodyDistrict || '').trim();
+
+  if (!name || !email || !password || !targetDistrict || !zoneName) {
+    return res.status(400).json({
+      error: 'Name, Officer Type (EO/SI), Zone/Town Panchayat, Email, and Password are required',
+    });
+  }
+  if (String(password).length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  }
+
+  const existing = db
+    .prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
+    .get(String(email).trim());
+  if (existing) {
+    return res.status(409).json({ error: 'An account with this email already exists' });
+  }
+
+  const cleanZoneName = String(zoneName).trim();
+  const cleanZoneId =
+    zoneId && String(zoneId).trim()
+      ? String(zoneId).trim()
+      : `${targetDistrict.toLowerCase().slice(0, 3)}-${cleanZoneName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '')}`;
+
+  const passwordHash = bcrypt.hashSync(String(password), 8);
+  const info = db
+    .prepare(
+      `INSERT INTO users (name, email, passwordHash, role, officerSubRole, district, zoneId, zoneName, phone)
+       VALUES (?, ?, ?, 'ZONE_OFFICER', ?, ?, ?, ?, ?)`
+    )
+    .run(
+      String(name).trim(),
+      String(email).trim().toLowerCase(),
+      passwordHash,
+      officerSubRole,
+      targetDistrict,
+      cleanZoneId,
+      cleanZoneName,
+      String(phone).trim()
+    );
+
+  const created = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({
+    message: `${officerSubRole} login created for ${cleanZoneName}`,
+    zoneOfficer: sanitizeUser(created),
+  });
+});
+
+// District Admin (or State Admin): update EO or Sanitary Inspector account
+router.patch('/zone-officers/:id', authenticate, requireRole('DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
+  const targetId = Number(req.params.id);
+  const target = db
+    .prepare(`SELECT * FROM users WHERE id = ? AND role = 'ZONE_OFFICER'`)
+    .get(targetId);
+
+  if (!target) {
+    return res.status(404).json({ error: 'EO / Sanitary Inspector account not found' });
+  }
+  if (
+    req.user.role === 'DISTRICT_ADMIN' &&
+    req.user.district &&
+    target.district !== req.user.district
+  ) {
+    return res.status(403).json({ error: 'Cannot edit officers outside your district' });
+  }
+
+  const { name, email, password, officerSubRole, zoneId, zoneName, phone } = req.body || {};
+  const nextName = name !== undefined ? String(name).trim() : target.name;
+  const nextEmail = email !== undefined ? String(email).trim().toLowerCase() : target.email;
+  const nextSubRole = officerSubRole !== undefined ? String(officerSubRole).trim() : target.officerSubRole;
+  const nextZoneName = zoneName !== undefined ? String(zoneName).trim() : target.zoneName;
+  const nextZoneId = zoneId !== undefined && String(zoneId).trim() ? String(zoneId).trim() : target.zoneId;
+  const nextPhone = phone !== undefined ? String(phone).trim() : target.phone || '';
+
+  if (!nextName || !nextEmail || !nextZoneName) {
+    return res.status(400).json({ error: 'Name, Email, and Zone Name are required' });
+  }
+
+  const duplicate = db
+    .prepare('SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?')
+    .get(nextEmail, targetId);
+  if (duplicate) {
+    return res.status(409).json({ error: 'Another account already uses this email' });
+  }
+
+  if (password && String(password).trim().length > 0) {
+    if (String(password).trim().length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters' });
+    }
+    const nextHash = bcrypt.hashSync(String(password).trim(), 8);
+    db.prepare(
+      `UPDATE users
+       SET name = ?, email = ?, passwordHash = ?, officerSubRole = ?, zoneId = ?, zoneName = ?, phone = ?
+       WHERE id = ?`
+    ).run(nextName, nextEmail, nextHash, nextSubRole, nextZoneId, nextZoneName, nextPhone, targetId);
+  } else {
+    db.prepare(
+      `UPDATE users
+       SET name = ?, email = ?, officerSubRole = ?, zoneId = ?, zoneName = ?, phone = ?
+       WHERE id = ?`
+    ).run(nextName, nextEmail, nextSubRole, nextZoneId, nextZoneName, nextPhone, targetId);
+  }
+
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
+  res.json({
+    message: `Updated ${updated.officerSubRole} ${updated.name}`,
+    zoneOfficer: sanitizeUser(updated),
+  });
+});
+
+// District Admin (or State Admin): remove custom-created EO or Sanitary Inspector account
+router.delete('/zone-officers/:id', authenticate, requireRole('DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
+  const targetId = Number(req.params.id);
+  const target = db
+    .prepare(`SELECT * FROM users WHERE id = ? AND role = 'ZONE_OFFICER'`)
+    .get(targetId);
+
+  if (!target) {
+    return res.status(404).json({ error: 'EO / Sanitary Inspector account not found' });
+  }
+  if (
+    req.user.role === 'DISTRICT_ADMIN' &&
+    req.user.district &&
+    target.district !== req.user.district
+  ) {
+    return res.status(403).json({ error: 'Cannot remove officers outside your district' });
+  }
+  if (target.demoKey) {
+    return res.status(400).json({ error: 'Default demo officer accounts cannot be removed' });
+  }
+
+  db.prepare(`UPDATE reports SET assignedOfficerId = NULL WHERE assignedOfficerId = ?`).run(targetId);
+  db.prepare(`DELETE FROM notifications WHERE recipientUserId = ?`).run(targetId);
+  db.prepare(`DELETE FROM users WHERE id = ?`).run(targetId);
+
+  res.json({ message: `Removed ${target.officerSubRole} access for ${target.email}` });
+});
+
 module.exports = router;
