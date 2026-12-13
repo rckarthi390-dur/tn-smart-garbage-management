@@ -97,8 +97,20 @@ router.get('/', optionalAuth, (req, res) => {
       params.push(...scopeSql.params);
       zoneScopeHandled = true;
     } else if (req.user.role === 'WORKER') {
-      conditions.push('r.assignedWorkerId = ?');
-      params.push(req.user.id);
+      if (
+        String(req.user.district || '').toLowerCase() === 'dindigul' &&
+        zoneId &&
+        zoneId !== 'All' &&
+        zoneId !== '__assigned__'
+      ) {
+        const scopeSql = buildZoneScopeSql(req.user, zoneId);
+        conditions.push(scopeSql.clause);
+        params.push(...scopeSql.params);
+        zoneScopeHandled = true;
+      } else {
+        conditions.push('r.assignedWorkerId = ?');
+        params.push(req.user.id);
+      }
     }
   }
 
@@ -523,7 +535,12 @@ router.patch(
     if (!report) return res.status(404).json({ error: 'Report not found' });
 
     if (req.user.role === 'WORKER' && report.assignedWorkerId && report.assignedWorkerId !== req.user.id) {
-      return res.status(403).json({ error: 'Task is not assigned to you' });
+      const bothDindigul =
+        String(req.user.district || '').toLowerCase() === 'dindigul' &&
+        String(report.district || '').toLowerCase() === 'dindigul';
+      if (!bothDindigul) {
+        return res.status(403).json({ error: 'Task is not assigned to you' });
+      }
     }
 
     if (!req.file) {

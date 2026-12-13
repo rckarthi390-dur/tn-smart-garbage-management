@@ -633,8 +633,16 @@ function isDindigulExecutiveOfficer(user) {
 }
 
 function buildZoneScopeSql(reqUser, requestedZoneId) {
+  const isDglWorkerOverride =
+    reqUser?.role === 'WORKER' &&
+    String(reqUser.district || '').toLowerCase() === 'dindigul' &&
+    requestedZoneId &&
+    requestedZoneId !== 'All' &&
+    requestedZoneId !== '__assigned__';
   const targetZoneId =
-    isDindigulZoneOfficer(reqUser) && requestedZoneId && requestedZoneId !== 'All'
+    (isDindigulZoneOfficer(reqUser) || isDglWorkerOverride) &&
+    requestedZoneId &&
+    requestedZoneId !== 'All'
       ? String(requestedZoneId).trim()
       : reqUser.zoneId;
 
