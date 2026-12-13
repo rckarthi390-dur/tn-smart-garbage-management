@@ -81,7 +81,7 @@ function seedDatabase({ force = false } = {}) {
   }
 
   if (force) {
-    db.exec('DELETE FROM reports; DELETE FROM users;');
+    db.exec('DELETE FROM notifications; DELETE FROM reports; DELETE FROM users;');
   }
 
   const passwordHash = bcrypt.hashSync('demo123', 8);
@@ -130,6 +130,28 @@ function seedDatabase({ force = false } = {}) {
       zoneId: null,
       zoneName: 'Greater Chennai HQ (Ripon Building)',
       phone: '9444002003',
+    },
+    {
+      demoKey: 'district_coimbatore',
+      name: 'K. Thangavel (District Collectorate PO)',
+      email: 'collector.cbe@tn.gov.in',
+      role: 'DISTRICT_ADMIN',
+      officerSubRole: 'District Collector / PO',
+      district: 'Coimbatore',
+      zoneId: null,
+      zoneName: 'Coimbatore District Collectorate',
+      phone: '9443002004',
+    },
+    {
+      demoKey: 'district_trichy',
+      name: 'P. Rajendran (District Collectorate PO)',
+      email: 'collector.try@tn.gov.in',
+      role: 'DISTRICT_ADMIN',
+      officerSubRole: 'District Collector / PO',
+      district: 'Tiruchirappalli',
+      zoneId: null,
+      zoneName: 'Tiruchirappalli District Collectorate',
+      phone: '9443002005',
     },
     {
       demoKey: 'si_dindigul_central',

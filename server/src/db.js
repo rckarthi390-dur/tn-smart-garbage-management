@@ -52,8 +52,10 @@ db.exec(`
     reportedByName TEXT,
     guestToken TEXT,
     assignedOfficerId INTEGER,
+    assignedDistrictAdminId INTEGER,
     assignedWorkerId INTEGER,
     assignedAt TEXT,
+    escalatedAt TEXT,
     resolvedAt TEXT,
     resolvedLat REAL,
     resolvedLng REAL,
@@ -64,13 +66,34 @@ db.exec(`
     createdAt TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (reportedByUserId) REFERENCES users(id),
     FOREIGN KEY (assignedOfficerId) REFERENCES users(id),
+    FOREIGN KEY (assignedDistrictAdminId) REFERENCES users(id),
     FOREIGN KEY (assignedWorkerId) REFERENCES users(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipientUserId INTEGER NOT NULL,
+    ticketCode TEXT,
+    title TEXT NOT NULL,
+    message TEXT NOT NULL,
+    isRead INTEGER NOT NULL DEFAULT 0,
+    createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (recipientUserId) REFERENCES users(id)
   );
 
   CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
   CREATE INDEX IF NOT EXISTS idx_reports_district ON reports(district);
   CREATE INDEX IF NOT EXISTS idx_reports_zone ON reports(zoneId);
   CREATE INDEX IF NOT EXISTS idx_reports_coords ON reports(lat, lng);
+  CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(recipientUserId, isRead);
 `);
+
+// Safe column migrations if upgrading an existing SQLite DB file
+try {
+  db.exec('ALTER TABLE reports ADD COLUMN assignedDistrictAdminId INTEGER;');
+} catch {}
+try {
+  db.exec('ALTER TABLE reports ADD COLUMN escalatedAt TEXT;');
+} catch {}
 
 module.exports = db;

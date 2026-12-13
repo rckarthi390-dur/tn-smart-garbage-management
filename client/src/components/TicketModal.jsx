@@ -21,18 +21,31 @@ export default function TicketModal({
   report,
   user,
   workers = [],
+  districtAdmins = [],
   onClose,
   onUpdated,
   onOpenResolve,
 }) {
+  const isStateAdmin = user?.role === 'STATE_ADMIN';
   const [selectedWorkerId, setSelectedWorkerId] = useState(report?.assignedWorkerId || '');
+  const [selectedCollectorateId, setSelectedCollectorateId] = useState(
+    report?.assignedDistrictAdminId || ''
+  );
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
 
+  const matchingCollectorates = report
+    ? districtAdmins.filter((d) => d.district === report.district)
+    : [];
+
   useEffect(() => {
     setSelectedWorkerId(report?.assignedWorkerId || '');
+    const defaultDistAdmin =
+      report?.assignedDistrictAdminId ||
+      (report ? districtAdmins.find((d) => d.district === report.district)?.id || '' : '');
+    setSelectedCollectorateId(defaultDistAdmin);
     setFeedback('');
-  }, [report?.id, report?.assignedWorkerId]);
+  }, [report?.id, report?.assignedWorkerId, report?.assignedDistrictAdminId, report?.district, districtAdmins]);
 
   if (!report) return null;
 
@@ -53,6 +66,25 @@ export default function TicketModal({
     report.status !== 'Resolved';
 
   async function handleAssign() {
+    if (isStateAdmin) {
+      if (!selectedCollectorateId) return;
+      setBusy(true);
+      setFeedback('');
+      try {
+        const res = await apiFetch(`/api/reports/${report.id}/assign`, {
+          method: 'PATCH',
+          body: JSON.stringify({ districtAdminId: Number(selectedCollectorateId) }),
+        });
+        setFeedback(res.message);
+        if (onUpdated) onUpdated(res.report);
+      } catch (err) {
+        setFeedback(err.message);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     if (!selectedWorkerId) return;
     setBusy(true);
     setFeedback('');
@@ -160,6 +192,11 @@ export default function TicketModal({
                   {report.assignedOfficerName || 'Auto-Routed Officer'}
                 </span>
               </p>
+              {report.assignedDistrictCollectorate && (
+                <p className="text-indigo-800 font-medium">
+                  District Collectorate: {report.assignedDistrictCollectorate} ({report.assignedDistrictAdminName})
+                </p>
+              )}
               <p className="text-slate-600">
                 Assigned Worker:{' '}
                 <span className="font-medium text-slate-900">
@@ -214,29 +251,65 @@ export default function TicketModal({
             <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-2.5">
               <div className="text-xs font-bold text-sky-900 uppercase tracking-wide flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" />
-                Assign Task to Zone Sanitation Worker
+                {isStateAdmin
+                  ? 'Assign Task District Collectorate'
+                  : 'Assign Task to Zone Sanitation Worker'}
               </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <select
-                  value={selectedWorkerId}
-                  onChange={(e) => setSelectedWorkerId(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
-                >
-                  <option value="">-- Select Sanitation Worker in {report.zoneName || report.district} --</option>
-                  {availableWorkers.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.activeTasks || 0} active)
+              {isStateAdmin ? (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={selectedCollectorateId}
+                    onChange={(e) => setSelectedCollectorateId(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
+                  >
+                    <option value="">
+                      -- Select {report.district} District Collectorate --
                     </option>
-                  ))}
-                </select>
-                <button
-                  onClick={handleAssign}
-                  disabled={!selectedWorkerId || busy}
-                  className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-sm font-semibold"
-                >
-                  {busy ? 'Assigning...' : report.assignedWorkerId ? 'Re-Assign' : 'Assign Worker'}
-                </button>
-              </div>
+                    {(matchingCollectorates.length > 0 ? matchingCollectorates : districtAdmins).map(
+                      (d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.zoneName} — {d.name}
+                        </option>
+                      )
+                    )}
+                  </select>
+                  <button
+                    onClick={handleAssign}
+                    disabled={!selectedCollectorateId || busy}
+                    className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-sm font-semibold"
+                  >
+                    {busy
+                      ? 'Assigning & Notifying...'
+                      : report.assignedDistrictAdminId
+                      ? 'Re-Assign Collectorate'
+                      : 'Assign District Collectorate'}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={selectedWorkerId}
+                    onChange={(e) => setSelectedWorkerId(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm"
+                  >
+                    <option value="">
+                      -- Select Sanitation Worker in {report.zoneName || report.district} --
+                    </option>
+                    {availableWorkers.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name} ({w.activeTasks || 0} active)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={handleAssign}
+                    disabled={!selectedWorkerId || busy}
+                    className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-sm font-semibold"
+                  >
+                    {busy ? 'Assigning...' : report.assignedWorkerId ? 'Re-Assign' : 'Assign Worker'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

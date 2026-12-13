@@ -31,10 +31,13 @@ const REPORT_SELECT = `
   SELECT r.*,
     off.name AS assignedOfficerName,
     off.officerSubRole AS assignedOfficerSubRole,
+    distAdm.name AS assignedDistrictAdminName,
+    distAdm.zoneName AS assignedDistrictCollectorate,
     wrk.name AS assignedWorkerName,
     wrk.phone AS assignedWorkerPhone
   FROM reports r
   LEFT JOIN users off ON r.assignedOfficerId = off.id
+  LEFT JOIN users distAdm ON r.assignedDistrictAdminId = distAdm.id
   LEFT JOIN users wrk ON r.assignedWorkerId = wrk.id
 `;
 
@@ -138,6 +141,32 @@ router.get('/workers', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN
   }));
 
   res.json({ workers: enriched });
+});
+
+// List District Collectorate Admins (used by State Super Admin to assign & notify district collectorates)
+router.get('/district-admins', authenticate, requireRole('STATE_ADMIN', 'DISTRICT_ADMIN'), (req, res) => {
+  const admins = db
+    .prepare(
+      `SELECT id, name, officerSubRole, district, zoneName, phone
+       FROM users WHERE role = 'DISTRICT_ADMIN' ORDER BY district ASC`
+    )
+    .all();
+  res.json({ districtAdmins: admins });
+});
+
+// Get notifications for logged-in officer / District Collectorate
+router.get('/notifications', authenticate, (req, res) => {
+  const items = db
+    .prepare(
+      `SELECT * FROM notifications WHERE recipientUserId = ? ORDER BY datetime(createdAt) DESC, id DESC LIMIT 30`
+    )
+    .all(req.user.id);
+  res.json({ notifications: items });
+});
+
+router.patch('/notifications/read-all', authenticate, (req, res) => {
+  db.prepare(`UPDATE notifications SET isRead = 1 WHERE recipientUserId = ?`).run(req.user.id);
+  res.json({ ok: true });
 });
 
 router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) => {
@@ -260,7 +289,7 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
 
 router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
   const reportId = Number(req.params.id);
-  const { workerId } = req.body || {};
+  const { workerId, districtAdminId } = req.body || {};
 
   const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
   if (!report) return res.status(404).json({ error: 'Report not found' });
@@ -269,11 +298,49 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
     return res.status(403).json({ error: 'Report is outside your geo-fenced zone' });
   }
 
+  // State Super Admin assigns & notifies the District Collectorate
+  if (districtAdminId) {
+    const distAdmin = db
+      .prepare(`SELECT * FROM users WHERE id = ? AND role = 'DISTRICT_ADMIN'`)
+      .get(Number(districtAdminId));
+    if (!distAdmin) {
+      return res.status(400).json({ error: 'Valid District Collectorate is required' });
+    }
+
+    const nowIso = new Date().toISOString();
+    db.prepare(
+      `UPDATE reports
+       SET status = CASE WHEN status = 'Pending' THEN 'Assigned' ELSE status END,
+           assignedDistrictAdminId = ?,
+           escalatedAt = ?,
+           assignedAt = COALESCE(assignedAt, ?)
+       WHERE id = ?`
+    ).run(distAdmin.id, nowIso, nowIso, reportId);
+
+    db.prepare(
+      `INSERT INTO notifications (recipientUserId, ticketCode, title, message, isRead, createdAt)
+       VALUES (?, ?, ?, ?, 0, ?)`
+    ).run(
+      distAdmin.id,
+      report.ticketCode,
+      `Assigned by State Super Admin • ${report.ticketCode}`,
+      `${report.category} at ${report.areaName} (${report.zoneName}) assigned to ${distAdmin.zoneName}.`,
+      nowIso
+    );
+
+    const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
+    return res.json({
+      message: `Assigned & notification sent to ${distAdmin.zoneName} (${distAdmin.name})`,
+      report: updated,
+    });
+  }
+
   const worker = db.prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`).get(Number(workerId));
   if (!worker) {
     return res.status(400).json({ error: 'Valid Sanitation Worker is required' });
   }
 
+  const nowIso = new Date().toISOString();
   db.prepare(
     `UPDATE reports
      SET status = 'Assigned',
@@ -281,7 +348,7 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
          assignedOfficerId = COALESCE(assignedOfficerId, ?),
          assignedAt = ?
      WHERE id = ?`
-  ).run(worker.id, req.user.id, new Date().toISOString(), reportId);
+  ).run(worker.id, req.user.id, nowIso, reportId);
 
   const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
   res.json({ message: `Assigned to ${worker.name}`, report: updated });

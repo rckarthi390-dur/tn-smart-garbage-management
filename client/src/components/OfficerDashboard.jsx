@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  Bell,
+  BellRing,
   Calendar,
   CheckCircle2,
   Clock,
@@ -13,9 +15,10 @@ import {
   Target,
   TrendingUp,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { apiFetch, assetUrl } from '../api';
-import { formatDateTime } from '../utils/notify';
+import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
@@ -49,6 +52,12 @@ export default function OfficerDashboard({ user }) {
   const [reports, setReports] = useState([]);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
   const [workers, setWorkers] = useState([]);
+  const [districtAdmins, setDistrictAdmins] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [liveNotifBanner, setLiveNotifBanner] = useState(null);
+  const knownNotifIdsRef = useRef(new Set());
+  const firstNotifPollRef = useRef(true);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState('');
@@ -56,6 +65,31 @@ export default function OfficerDashboard({ user }) {
   const [selectedReport, setSelectedReport] = useState(null);
   const [resolveTarget, setResolveTarget] = useState(null);
   const [inlineAssignWorker, setInlineAssignWorker] = useState({});
+
+  async function loadNotifications({ silent = false } = {}) {
+    try {
+      const res = await apiFetch('/api/reports/notifications');
+      const list = res.notifications || [];
+      setNotifications(list);
+
+      if (firstNotifPollRef.current) {
+        list.forEach((n) => knownNotifIdsRef.current.add(n.id));
+        const latestUnread = list.find((n) => !n.isRead);
+        if (latestUnread && !silent) {
+          setLiveNotifBanner(latestUnread);
+        }
+        firstNotifPollRef.current = false;
+      } else {
+        for (const n of list) {
+          if (!knownNotifIdsRef.current.has(n.id)) {
+            knownNotifIdsRef.current.add(n.id);
+            setLiveNotifBanner(n);
+            sendMobileNotification(n.title, n.message, n.ticketCode || 'tn-officer');
+          }
+        }
+      }
+    } catch {}
+  }
 
   async function loadAll() {
     setLoading(true);
@@ -69,7 +103,7 @@ export default function OfficerDashboard({ user }) {
           ? `&zoneDistrict=${encodeURIComponent(zoneAccountabilityDistrict)}`
           : '';
 
-      const [distRes, zoneRes, repRes, wrkRes, anaRes] = await Promise.all([
+      const calls = [
         apiFetch('/api/geo/districts'),
         apiFetch(`/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}`),
         apiFetch(`/api/reports?x=1${distQuery}${statusQuery}`),
@@ -77,19 +111,35 @@ export default function OfficerDashboard({ user }) {
         apiFetch(
           `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${monthQuery}${dateQuery}`
         ),
-      ]);
+        isStateAdmin || isDistrictAdmin ? apiFetch('/api/reports/district-admins') : Promise.resolve({ districtAdmins: [] }),
+      ];
+
+      const [distRes, zoneRes, repRes, wrkRes, anaRes, daRes] = await Promise.all(calls);
 
       setDistricts(distRes.districts || []);
       setZonesGeoJson(zoneRes);
       setReports(repRes.reports || []);
       setWorkers(wrkRes.workers || []);
       setAnalytics(anaRes);
+      setDistrictAdmins(daRes.districtAdmins || []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    registerNotificationWorker();
+    knownNotifIdsRef.current = new Set();
+    firstNotifPollRef.current = true;
+    loadNotifications();
+  }, [user.id]);
+
+  useEffect(() => {
+    const timer = setInterval(() => loadNotifications({ silent: true }), 10000);
+    return () => clearInterval(timer);
+  }, [user.id]);
 
   useEffect(() => {
     loadAll();
@@ -109,13 +159,32 @@ export default function OfficerDashboard({ user }) {
     return { lat: 11.1271, lng: 78.6569, zoom: 7 };
   }, [selectedDistrict, districts, isZoneOfficer, zonesGeoJson, user.zoneId]);
 
-  async function handleQuickAssign(reportId) {
-    const workerId = inlineAssignWorker[reportId];
-    if (!workerId) return;
+  async function handleQuickAssign(report) {
+    const selectedId = inlineAssignWorker[report.id];
+    if (isStateAdmin) {
+      const targetId =
+        selectedId ||
+        report.assignedDistrictAdminId ||
+        districtAdmins.find((d) => d.district === report.district)?.id;
+      if (!targetId) return;
+      try {
+        const res = await apiFetch(`/api/reports/${report.id}/assign`, {
+          method: 'PATCH',
+          body: JSON.stringify({ districtAdminId: Number(targetId) }),
+        });
+        setToast(res.message);
+        loadAll();
+      } catch (err) {
+        setToast(err.message);
+      }
+      return;
+    }
+
+    if (!selectedId) return;
     try {
-      const res = await apiFetch(`/api/reports/${reportId}/assign`, {
+      const res = await apiFetch(`/api/reports/${report.id}/assign`, {
         method: 'PATCH',
-        body: JSON.stringify({ workerId: Number(workerId) }),
+        body: JSON.stringify({ workerId: Number(selectedId) }),
       });
       setToast(res.message);
       loadAll();
@@ -123,6 +192,15 @@ export default function OfficerDashboard({ user }) {
       setToast(err.message);
     }
   }
+
+  async function markNotificationsRead() {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: 1 })));
+    try {
+      await apiFetch('/api/reports/notifications/read-all', { method: 'PATCH' });
+    } catch {}
+  }
+
+  const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
 
   const activeReports = useMemo(
     () => reports.filter((r) => r.status !== 'Resolved'),
@@ -197,6 +275,56 @@ export default function OfficerDashboard({ user }) {
             <option value="Resolved">Resolved (Green)</option>
           </select>
 
+          {/* Officer / District Collectorate Notification Bell */}
+          <div className="relative">
+            <button
+              onClick={() => {
+                setNotifOpen((o) => !o);
+                if (!notifOpen) markNotificationsRead();
+              }}
+              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800"
+              title="Notifications"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="absolute right-0 mt-2 w-80 sm:w-96 z-40 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900">
+                    Collectorate &amp; Task Notifications
+                  </span>
+                  <button
+                    onClick={() => setNotifOpen(false)}
+                    className="text-xs text-slate-500 hover:text-slate-800"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  {notifications.length === 0 ? (
+                    <div className="p-5 text-center text-xs text-slate-500">
+                      No new notifications yet.
+                    </div>
+                  ) : (
+                    notifications.map((n) => (
+                      <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
+                        <div className="font-bold text-slate-900">{n.title}</div>
+                        <p className="text-slate-600 leading-relaxed">{n.message}</p>
+                        <p className="text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={loadAll}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
@@ -206,6 +334,24 @@ export default function OfficerDashboard({ user }) {
           </button>
         </div>
       </div>
+
+      {liveNotifBanner && (
+        <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-950 text-xs flex items-start justify-between gap-3 shadow-sm">
+          <div className="flex items-start gap-2.5">
+            <BellRing className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">{liveNotifBanner.title}</div>
+              <div className="text-indigo-800 mt-0.5">{liveNotifBanner.message}</div>
+            </div>
+          </div>
+          <button
+            onClick={() => setLiveNotifBanner(null)}
+            className="p-1 rounded-lg hover:bg-indigo-100 text-indigo-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {toast && (
         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between">
@@ -383,33 +529,59 @@ export default function OfficerDashboard({ user }) {
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                    <select
-                      value={inlineAssignWorker[r.id] ?? r.assignedWorkerId ?? ''}
-                      onChange={(e) =>
-                        setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
-                      }
-                      className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
-                    >
-                      <option value="">-- Select Zone Sanitation Worker --</option>
-                      {(() => {
-                        const zoneMatches = workers.filter((w) => w.zoneId === r.zoneId);
-                        const list =
-                          zoneMatches.length > 0
-                            ? zoneMatches
-                            : workers.filter((w) => w.district === r.district);
-                        return list.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name} ({w.activeTasks} active)
-                          </option>
-                        ));
-                      })()}
-                    </select>
+                    {isStateAdmin ? (
+                      <select
+                        value={
+                          inlineAssignWorker[r.id] ??
+                          r.assignedDistrictAdminId ??
+                          districtAdmins.find((d) => d.district === r.district)?.id ??
+                          ''
+                        }
+                        onChange={(e) =>
+                          setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                      >
+                        <option value="">-- Select {r.district} District Collectorate --</option>
+                        {(() => {
+                          const matches = districtAdmins.filter((d) => d.district === r.district);
+                          const list = matches.length > 0 ? matches : districtAdmins;
+                          return list.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.zoneName} — {d.name}
+                            </option>
+                          ));
+                        })()}
+                      </select>
+                    ) : (
+                      <select
+                        value={inlineAssignWorker[r.id] ?? r.assignedWorkerId ?? ''}
+                        onChange={(e) =>
+                          setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                      >
+                        <option value="">-- Select Zone Sanitation Worker --</option>
+                        {(() => {
+                          const zoneMatches = workers.filter((w) => w.zoneId === r.zoneId);
+                          const list =
+                            zoneMatches.length > 0
+                              ? zoneMatches
+                              : workers.filter((w) => w.district === r.district);
+                          return list.map((w) => (
+                            <option key={w.id} value={w.id}>
+                              {w.name} ({w.activeTasks} active)
+                            </option>
+                          ));
+                        })()}
+                      </select>
+                    )}
                     <button
-                      onClick={() => handleQuickAssign(r.id)}
+                      onClick={() => handleQuickAssign(r)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
-                      Assign
+                      {isStateAdmin ? 'Assign Collectorate' : 'Assign'}
                     </button>
                     <button
                       onClick={() => setSelectedReport(r)}
@@ -798,6 +970,7 @@ export default function OfficerDashboard({ user }) {
         report={selectedReport}
         user={user}
         workers={workers}
+        districtAdmins={districtAdmins}
         onClose={() => setSelectedReport(null)}
         onUpdated={(updated) => {
           setSelectedReport(updated);
