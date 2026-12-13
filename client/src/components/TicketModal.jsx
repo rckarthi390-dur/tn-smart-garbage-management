@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   X,
   MapPin,
-  Navigation,
   ThumbsUp,
   UserCheck,
   CheckCircle2,
@@ -40,7 +39,7 @@ export default function TicketModal({
 
   const canResolve =
     user &&
-    ['WORKER', 'ZONE_OFFICER', 'STATE_ADMIN'].includes(user.role) &&
+    user.role === 'WORKER' &&
     report.status !== 'Resolved';
 
   async function handleAssign() {
@@ -72,9 +71,6 @@ export default function TicketModal({
       setBusy(false);
     }
   }
-
-  const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${report.lat},${report.lng}`;
-  const osmUrl = `https://www.openstreetmap.org/directions?to=${report.lat},${report.lng}`;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -252,23 +248,6 @@ export default function TicketModal({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={gmapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-              >
-                <Navigation className="w-3.5 h-3.5" />
-                Google Maps
-              </a>
-              <a
-                href={osmUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
-              >
-                OSM Directions
-              </a>
               <button
                 onClick={handleUpvote}
                 disabled={busy}

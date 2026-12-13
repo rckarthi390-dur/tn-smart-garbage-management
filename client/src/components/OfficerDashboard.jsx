@@ -109,6 +109,15 @@ export default function OfficerDashboard({ user }) {
     }
   }
 
+  const activeReports = useMemo(
+    () => reports.filter((r) => r.status !== 'Resolved'),
+    [reports]
+  );
+  const resolvedReports = useMemo(
+    () => reports.filter((r) => r.status === 'Resolved'),
+    [reports]
+  );
+
   const totals = analytics?.totals || {
     total: reports.length,
     pending: reports.filter((r) => r.status === 'Pending').length,
@@ -240,7 +249,16 @@ export default function OfficerDashboard({ user }) {
               activeTab === 'queue' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
-            Complaint Queue ({reports.length})
+            Complaints ({activeReports.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('resolved')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'resolved' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            Resolved ({resolvedReports.length})
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
@@ -360,88 +378,152 @@ export default function OfficerDashboard({ user }) {
       )}
 
       {activeTab === 'queue' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {reports.map((r) => (
-            <div
-              key={r.id}
-              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3"
-            >
-              <div className="flex gap-3">
-                <img
-                  src={assetUrl(r.beforePhotoUrl)}
-                  alt={r.category}
-                  onClick={() => setSelectedReport(r)}
-                  className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0"
-                />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-900">
-                      {r.ticketCode}
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}
-                    >
-                      {r.status}
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-slate-900">{r.category}</div>
-                  <div className="text-xs text-slate-600 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                    <span className="truncate">{r.areaName}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {r.zoneName} • {r.distanceToZoneHqMeters ?? 0}m from HQ
-                  </div>
-                </div>
-              </div>
-
-              {r.status !== 'Resolved' ? (
-                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                  <select
-                    value={inlineAssignWorker[r.id] ?? r.assignedWorkerId ?? ''}
-                    onChange={(e) =>
-                      setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
-                    }
-                    className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
-                  >
-                    <option value="">-- Assign Sanitation Worker --</option>
-                    {workers
-                      .filter((w) => !r.zoneId || w.zoneId === r.zoneId || isStateAdmin || isDistrictAdmin)
-                      .map((w) => (
-                        <option key={w.id} value={w.id}>
-                          {w.name} ({w.activeTasks} active)
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    onClick={() => handleQuickAssign(r.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    Assign
-                  </button>
-                  <button
-                    onClick={() => setSelectedReport(r)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
-                  >
-                    Inspect
-                  </button>
-                </div>
-              ) : (
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-emerald-700">
-                  <span className="font-semibold">
-                    Cleaned by {r.assignedWorkerName || 'Worker'} ({r.resolvedDistanceMeters ?? 0}m GPS proof)
-                  </span>
-                  <button
-                    onClick={() => setSelectedReport(r)}
-                    className="text-teal-700 font-semibold hover:underline"
-                  >
-                    View Before/After
-                  </button>
-                </div>
-              )}
+        <div className="space-y-4">
+          {activeReports.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              No Pending or Assigned complaints right now.
             </div>
-          ))}
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {activeReports.map((r) => (
+                <div
+                  key={r.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3"
+                >
+                  <div className="flex gap-3">
+                    <img
+                      src={assetUrl(r.beforePhotoUrl)}
+                      alt={r.category}
+                      onClick={() => setSelectedReport(r)}
+                      className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-slate-900">
+                          {r.ticketCode}
+                        </span>
+                        <span
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold text-slate-900">{r.category}</div>
+                      <div className="text-xs text-slate-600 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                        <span className="truncate">{r.areaName}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {r.zoneName} • {r.distanceToZoneHqMeters ?? 0}m from HQ
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                    <select
+                      value={inlineAssignWorker[r.id] ?? r.assignedWorkerId ?? ''}
+                      onChange={(e) =>
+                        setInlineAssignWorker((prev) => ({ ...prev, [r.id]: e.target.value }))
+                      }
+                      className="flex-1 min-w-[170px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                    >
+                      <option value="">-- Assign Sanitation Worker --</option>
+                      {workers
+                        .filter((w) => !r.zoneId || w.zoneId === r.zoneId || isStateAdmin || isDistrictAdmin)
+                        .map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} ({w.activeTasks} active)
+                          </option>
+                        ))}
+                    </select>
+                    <button
+                      onClick={() => handleQuickAssign(r.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      Assign
+                    </button>
+                    <button
+                      onClick={() => setSelectedReport(r)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
+                    >
+                      Inspect
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'resolved' && (
+        <div className="space-y-4">
+          {resolvedReports.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+              No resolved complaints match the current filter.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {resolvedReports.map((r) => (
+                <div
+                  key={r.id}
+                  className="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm flex flex-col justify-between gap-3"
+                >
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="relative rounded-xl overflow-hidden border border-slate-200 h-28">
+                      <img
+                        src={assetUrl(r.beforePhotoUrl)}
+                        alt="Before cleaning"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-semibold">
+                        Before
+                      </span>
+                    </div>
+                    <div className="relative rounded-xl overflow-hidden border border-emerald-200 h-28">
+                      <img
+                        src={assetUrl(r.afterPhotoUrl || r.beforePhotoUrl)}
+                        alt="After cleaning"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-semibold">
+                        After Cleaning
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-slate-900">
+                        {r.ticketCode}
+                      </span>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-200">
+                        Resolved
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold text-slate-900">{r.category}</div>
+                    <div className="text-xs text-slate-600 flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                      <span className="truncate">{r.areaName} • {r.district}</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-emerald-700">
+                    <span className="font-semibold truncate">
+                      Cleaned by {r.assignedWorkerName || 'Worker'} ({r.resolvedDistanceMeters ?? 0}m GPS proof)
+                    </span>
+                    <button
+                      onClick={() => setSelectedReport(r)}
+                      className="text-teal-700 font-semibold hover:underline shrink-0 ml-2"
+                    >
+                      View Before/After
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
