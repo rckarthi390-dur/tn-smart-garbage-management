@@ -98,5 +98,16 @@ try {
 try {
   db.exec('ALTER TABLE reports ADD COLUMN panchayatUnion TEXT;');
 } catch {}
+try {
+  db.exec(`
+    UPDATE reports
+    SET zoneId = 'dgl-blk-batlagundu',
+        zoneName = 'Batlagundu Panchayat Union (வத்தலகுண்டு)',
+        localBodyType = 'Panchayat Union (ஊராட்சி ஒன்றியம்)',
+        assignedOfficerId = NULL
+    WHERE zoneId = 'dgl-corp-central'
+      AND lower(COALESCE(panchayatUnion, '')) LIKE '%batlagundu%';
+  `);
+} catch {}
 
 module.exports = db;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   X,
   MapPin,
+  Navigation,
   UserCheck,
   CheckCircle2,
   Clock,
@@ -29,6 +30,11 @@ export default function TicketModal({
 }) {
   const isStateAdmin = user?.role === 'STATE_ADMIN';
   const isDistrictAdmin = user?.role === 'DISTRICT_ADMIN';
+  const isExecutiveOfficer =
+    user?.role === 'ZONE_OFFICER' &&
+    ((user.officerSubRole || '').toLowerCase().includes('executive officer') ||
+      /\beo\b/i.test(user.officerSubRole || ''));
+  const canTrackLocation = user?.role === 'WORKER' || isExecutiveOfficer;
   const [selectedWorkerId, setSelectedWorkerId] = useState(report?.assignedWorkerId || '');
   const [selectedCollectorateId, setSelectedCollectorateId] = useState(
     report?.assignedDistrictAdminId || ''
@@ -404,8 +410,31 @@ export default function TicketModal({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap items-center gap-2">
+              {canTrackLocation && report.lat != null && report.lng != null && (
+                <>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${report.lat},${report.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm"
+                  >
+                    <Navigation className="w-3.5 h-3.5" />
+                    Track / Get Directions
+                  </a>
+                  <a
+                    href={`https://www.openstreetmap.org/directions?to=${report.lat},${report.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold"
+                  >
+                    OSM Map
+                  </a>
+                </>
+              )}
+            </div>
+            <div className="flex items-center gap-2 ml-auto">
               {canResolve && onOpenResolve && (
                 <button
                   onClick={() => onOpenResolve(report)}

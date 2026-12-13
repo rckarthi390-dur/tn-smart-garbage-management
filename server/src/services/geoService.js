@@ -203,10 +203,14 @@ function matchRegisteredZoneOfficer(district, addressTokens) {
   });
 
   for (const off of sorted) {
-    const keywords = extractZoneKeywords(off.zoneName);
+    const offDistLower = String(off.district || '').toLowerCase();
+    const distLower = String(district || '').toLowerCase();
+    // Exclude the district name itself (e.g. "dindigul") so "Dindigul Corporation Central Zone" never steals rural blocks like Batlagundu
+    const keywords = extractZoneKeywords(off.zoneName).filter(
+      (kw) => kw !== distLower && kw !== offDistLower && kw !== 'trichy'
+    );
     if (keywords.length === 0) continue;
-    // Match when all meaningful words (usually the town/panchayat name like "nilakottai" or "chinnalapatti") appear in Nominatim address
-    const allMatched = keywords.every((kw) => combinedText.includes(kw));
+    const allMatched = keywords.every((kw) => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(combinedText));
     if (allMatched) {
       return off;
     }

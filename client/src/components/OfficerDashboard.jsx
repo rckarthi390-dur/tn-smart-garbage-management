@@ -13,6 +13,7 @@ import {
   KeyRound,
   Layers,
   MapPin,
+  Navigation,
   Pencil,
   RefreshCw,
   ShieldAlert,
@@ -1379,6 +1380,17 @@ export default function OfficerDashboard({ user }) {
                         ? 'Assign EO / SI'
                         : 'Assign'}
                     </button>
+                    {isExecutiveOfficer && r.lat != null && r.lng != null && (
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold"
+                      >
+                        <Navigation className="w-3.5 h-3.5" />
+                        Track Location
+                      </a>
+                    )}
                     <button
                       onClick={() => openInspectModal(r)}
                       className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
