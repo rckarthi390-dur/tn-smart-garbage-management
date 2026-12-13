@@ -3,18 +3,23 @@ import {
   BarChart3,
   Bell,
   BellRing,
+  Building2,
   Calendar,
   CheckCircle2,
   Clock,
+  Copy,
   Filter,
   Flame,
+  KeyRound,
   Layers,
   MapPin,
   RefreshCw,
   ShieldAlert,
   Target,
+  Trash2,
   TrendingUp,
   UserCheck,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { apiFetch, assetUrl } from '../api';
@@ -65,6 +70,19 @@ export default function OfficerDashboard({ user }) {
   const [selectedReport, setSelectedReport] = useState(null);
   const [resolveTarget, setResolveTarget] = useState(null);
   const [inlineAssignWorker, setInlineAssignWorker] = useState({});
+
+  // State Super Admin: Create District Admin login access
+  const [newAdminForm, setNewAdminForm] = useState({
+    name: '',
+    district: 'Dindigul',
+    collectorateName: '',
+    email: '',
+    password: '',
+    phone: '',
+  });
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
+  const [adminFormError, setAdminFormError] = useState('');
+  const [createdCreds, setCreatedCreds] = useState(null);
 
   async function loadNotifications({ silent = false } = {}) {
     try {
@@ -203,6 +221,55 @@ export default function OfficerDashboard({ user }) {
     try {
       await apiFetch('/api/reports/notifications/read-all', { method: 'PATCH' });
     } catch {}
+  }
+
+  async function handleCreateDistrictAdmin(e) {
+    e.preventDefault();
+    setAdminFormError('');
+    setCreatedCreds(null);
+    setCreatingAdmin(true);
+    try {
+      const payload = {
+        ...newAdminForm,
+        collectorateName:
+          newAdminForm.collectorateName.trim() || `${newAdminForm.district} District Collectorate`,
+      };
+      const res = await apiFetch('/api/auth/district-admins', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setCreatedCreds({
+        name: res.districtAdmin.name,
+        district: res.districtAdmin.district,
+        collectorate: res.districtAdmin.zoneName,
+        email: res.districtAdmin.email,
+        password: newAdminForm.password,
+      });
+      setToast(res.message);
+      setNewAdminForm({
+        name: '',
+        district: newAdminForm.district,
+        collectorateName: '',
+        email: '',
+        password: '',
+        phone: '',
+      });
+      loadAll();
+    } catch (err) {
+      setAdminFormError(err.message);
+    } finally {
+      setCreatingAdmin(false);
+    }
+  }
+
+  async function handleRevokeDistrictAdmin(id) {
+    try {
+      const res = await apiFetch(`/api/auth/district-admins/${id}`, { method: 'DELETE' });
+      setToast(res.message);
+      loadAll();
+    } catch (err) {
+      setToast(err.message);
+    }
   }
 
   const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
@@ -435,6 +502,19 @@ export default function OfficerDashboard({ user }) {
             <BarChart3 className="w-3.5 h-3.5" />
             Analytics &amp; AI Planner
           </button>
+          {isStateAdmin && (
+            <button
+              onClick={() => setActiveTab('district-admins')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                activeTab === 'district-admins'
+                  ? 'bg-white text-indigo-800 shadow-sm'
+                  : 'text-slate-600'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              District Admins ({districtAdmins.length})
+            </button>
+          )}
         </div>
 
         {activeTab === 'map' && (
@@ -966,6 +1046,211 @@ export default function OfficerDashboard({ user }) {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'district-admins' && isStateAdmin && (
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          {/* Create District Admin Access Form */}
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-indigo-600" />
+                Create District Admin Login Access
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Issue login credentials for a District Collector / Project Officer. They can sign in using
+                District Admin / Officer Email Login.
+              </p>
+            </div>
+
+            {adminFormError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {adminFormError}
+              </div>
+            )}
+
+            {createdCreds && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1.5">
+                <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Login Access Created ({createdCreds.district})
+                </div>
+                <div className="text-emerald-800">{createdCreds.collectorate}</div>
+                <div className="font-mono text-[11px] bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200 text-slate-800">
+                  Email: {createdCreds.email}
+                  <br />
+                  Password: {createdCreds.password}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(
+                      `TN CleanSmart District Admin Login\nDistrict: ${createdCreds.district}\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}`
+                    );
+                    setToast('District Admin credentials copied to clipboard!');
+                  }}
+                  className="inline-flex items-center gap-1 text-emerald-800 font-semibold hover:underline"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Login Credentials
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateDistrictAdmin} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Officer Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newAdminForm.name}
+                  onChange={(e) => setNewAdminForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g., R. Subramanian IAS"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tamil Nadu District *
+                </label>
+                <select
+                  value={newAdminForm.district}
+                  onChange={(e) => setNewAdminForm((p) => ({ ...p, district: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  {[
+                    'Dindigul',
+                    'Madurai',
+                    'Chennai',
+                    'Coimbatore',
+                    'Tiruchirappalli',
+                    'Salem',
+                    'Erode',
+                    'Tirunelveli',
+                    'Vellore',
+                    'Thanjavur',
+                  ].map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Collectorate Office Name
+                </label>
+                <input
+                  type="text"
+                  value={newAdminForm.collectorateName}
+                  onChange={(e) =>
+                    setNewAdminForm((p) => ({ ...p, collectorateName: e.target.value }))
+                  }
+                  placeholder={`${newAdminForm.district} District Collectorate`}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Login Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={newAdminForm.email}
+                    onChange={(e) => setNewAdminForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder="collector.salem@tn.gov.in"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Password *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={4}
+                    value={newAdminForm.password}
+                    onChange={(e) => setNewAdminForm((p) => ({ ...p, password: e.target.value }))}
+                    placeholder="Min 4 chars"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Official Phone (Optional)
+                </label>
+                <input
+                  type="tel"
+                  value={newAdminForm.phone}
+                  onChange={(e) => setNewAdminForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="9443001122"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingAdmin}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold shadow-sm transition"
+              >
+                {creatingAdmin ? 'Creating Access...' : 'Create District Admin Access'}
+              </button>
+            </form>
+          </div>
+
+          {/* Active District Admins Directory */}
+          <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-indigo-600" />
+                Active District Collectorate Logins ({districtAdmins.length})
+              </h3>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {districtAdmins.map((da) => (
+                <div
+                  key={da.id}
+                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-slate-900 text-sm">{da.name}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-semibold text-[11px]">
+                        {da.district} District
+                      </span>
+                    </div>
+                    <div className="text-slate-600">{da.zoneName}</div>
+                    <div className="font-mono text-[11px] text-slate-500">
+                      Login: {da.email || 'Demo account'}
+                      {da.phone ? ` • 📞 ${da.phone}` : ''}
+                    </div>
+                  </div>
+
+                  {!da.demoKey && da.email && (
+                    <button
+                      onClick={() => handleRevokeDistrictAdmin(da.id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold shrink-0 self-start sm:self-center"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         </div>

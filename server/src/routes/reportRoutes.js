@@ -147,8 +147,8 @@ router.get('/workers', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN
 router.get('/district-admins', authenticate, requireRole('STATE_ADMIN', 'DISTRICT_ADMIN'), (req, res) => {
   const admins = db
     .prepare(
-      `SELECT id, name, officerSubRole, district, zoneName, phone
-       FROM users WHERE role = 'DISTRICT_ADMIN' ORDER BY district ASC`
+      `SELECT id, demoKey, name, email, officerSubRole, district, zoneName, phone
+       FROM users WHERE role = 'DISTRICT_ADMIN' ORDER BY district ASC, id DESC`
     )
     .all();
   res.json({ districtAdmins: admins });

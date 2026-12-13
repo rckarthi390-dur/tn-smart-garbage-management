@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { signToken, authenticate } = require('../middleware/auth');
+const { signToken, authenticate, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -98,6 +98,85 @@ router.get('/me', authenticate, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json({ user: sanitizeUser(user) });
+});
+
+// State Super Admin: list all District Admins
+router.get('/district-admins', authenticate, requireRole('STATE_ADMIN'), (req, res) => {
+  const admins = db
+    .prepare(
+      `SELECT id, demoKey, name, email, officerSubRole, district, zoneName, phone, createdAt
+       FROM users WHERE role = 'DISTRICT_ADMIN' ORDER BY datetime(createdAt) DESC, id DESC`
+    )
+    .all();
+  res.json({ districtAdmins: admins });
+});
+
+// State Super Admin: create a new District Admin login access account
+router.post('/district-admins', authenticate, requireRole('STATE_ADMIN'), (req, res) => {
+  const { name, email, password, district, collectorateName, phone = '' } = req.body || {};
+
+  if (!name || !email || !password || !district) {
+    return res.status(400).json({
+      error: 'Name, District, Login Email, and Password are required',
+    });
+  }
+  if (String(password).length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  }
+
+  const existing = db
+    .prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
+    .get(String(email).trim());
+  if (existing) {
+    return res.status(409).json({ error: 'An account with this email already exists' });
+  }
+
+  const passwordHash = bcrypt.hashSync(String(password), 8);
+  const cleanDistrict = String(district).trim();
+  const officeName = collectorateName?.trim() || `${cleanDistrict} District Collectorate`;
+
+  const info = db
+    .prepare(
+      `INSERT INTO users (name, email, passwordHash, role, officerSubRole, district, zoneName, phone)
+       VALUES (?, ?, ?, 'DISTRICT_ADMIN', 'District Collector / PO', ?, ?, ?)`
+    )
+    .run(
+      String(name).trim(),
+      String(email).trim().toLowerCase(),
+      passwordHash,
+      cleanDistrict,
+      officeName,
+      String(phone).trim()
+    );
+
+  const created = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({
+    message: `District Admin login created for ${cleanDistrict} (${created.email})`,
+    districtAdmin: sanitizeUser(created),
+  });
+});
+
+// State Super Admin: revoke a custom-created District Admin account
+router.delete('/district-admins/:id', authenticate, requireRole('STATE_ADMIN'), (req, res) => {
+  const targetId = Number(req.params.id);
+  const target = db
+    .prepare(`SELECT * FROM users WHERE id = ? AND role = 'DISTRICT_ADMIN'`)
+    .get(targetId);
+
+  if (!target) {
+    return res.status(404).json({ error: 'District Admin account not found' });
+  }
+  if (target.demoKey) {
+    return res.status(400).json({ error: 'Default demo District Admin accounts cannot be deleted' });
+  }
+
+  db.prepare(`UPDATE reports SET assignedDistrictAdminId = NULL WHERE assignedDistrictAdminId = ?`).run(
+    targetId
+  );
+  db.prepare(`DELETE FROM notifications WHERE recipientUserId = ?`).run(targetId);
+  db.prepare(`DELETE FROM users WHERE id = ?`).run(targetId);
+
+  res.json({ message: `Revoked District Admin access for ${target.email}` });
 });
 
 module.exports = router;
