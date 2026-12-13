@@ -135,28 +135,37 @@ export default function ResolveModal({ report, onClose, onResolved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          stopWebcam();
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
+    >
+      <div className="bg-white w-full sm:max-w-lg rounded-2xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden">
+        <div className="shrink-0 bg-white px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h3 className="font-bold text-slate-900 flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-              Complete Task: {report.ticketCode}
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span className="truncate">Complete Task: {report.ticketCode}</span>
             </h3>
-            <p className="text-xs text-slate-500">{report.areaName} • {report.zoneName}</p>
+            <p className="text-xs text-slate-500 truncate">{report.areaName} • {report.zoneName}</p>
           </div>
           <button
             onClick={() => {
               stopWebcam();
               onClose();
             }}
-            className="p-2 rounded-full hover:bg-slate-100 text-slate-500"
+            aria-label="Close modal"
+            className="shrink-0 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {error && (
             <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
               {error}

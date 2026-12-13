@@ -240,23 +240,33 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[94vh] overflow-y-auto">
-        <div className="sticky top-0 z-10 bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) resetAndClose();
+      }}
+      className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
+    >
+      <div className="bg-white w-full sm:max-w-xl rounded-2xl shadow-2xl max-h-[88dvh] flex flex-col overflow-hidden">
+        <div className="shrink-0 bg-white px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <Camera className="w-5 h-5 text-teal-600" />
-              Report Garbage (Live Photo + GPS)
+              <Camera className="w-5 h-5 text-teal-600 shrink-0" />
+              <span className="truncate">Report Garbage (Live Photo + GPS)</span>
             </h2>
             <p className="text-xs text-slate-500">
               Auto-routed to your Tamil Nadu EO / Sanitary Inspector via Geo-Fencing
             </p>
           </div>
-          <button onClick={resetAndClose} className="p-2 rounded-full hover:bg-slate-100 text-slate-500">
+          <button
+            onClick={resetAndClose}
+            aria-label="Close modal"
+            className="shrink-0 p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        <div className="flex-1 overflow-y-auto">
         {submitResult ? (
           <div className="p-6 text-center space-y-4">
             <div
@@ -549,6 +559,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
             </button>
           </form>
         )}
+        </div>
       </div>
     </div>
   );
