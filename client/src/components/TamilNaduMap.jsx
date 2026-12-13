@@ -63,6 +63,7 @@ export default function TamilNaduMap({
   showZones = true,
   center = { lat: 11.1271, lng: 78.6569, zoom: 7 },
   selectedDistrict = 'All',
+  lockedBounds = null,
   onSelectReport,
   heightClass = 'h-[440px] sm:h-[520px]',
 }) {
@@ -79,8 +80,8 @@ export default function TamilNaduMap({
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
-      center: [11.1271, 78.6569],
-      zoom: 7,
+      center: [center?.lat || 11.1271, center?.lng || 78.6569],
+      zoom: center?.zoom || 7,
       zoomControl: true,
     });
 
@@ -88,6 +89,13 @@ export default function TamilNaduMap({
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
     }).addTo(map);
+
+    if (lockedBounds) {
+      const bounds = L.latLngBounds(lockedBounds);
+      map.fitBounds(bounds, { padding: [14, 14] });
+      map.setMaxBounds(bounds.pad(0.08));
+      map.setMinZoom(9);
+    }
 
     layersRef.current.zones = L.layerGroup().addTo(map);
     layersRef.current.hotspots = L.layerGroup().addTo(map);
@@ -104,9 +112,18 @@ export default function TamilNaduMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !center) return;
-    map.flyTo([center.lat, center.lng], center.zoom || 7, { duration: 0.9 });
-  }, [center.lat, center.lng, center.zoom, selectedDistrict]);
+    if (!map) return;
+    if (lockedBounds) {
+      const bounds = L.latLngBounds(lockedBounds);
+      map.setMaxBounds(bounds.pad(0.08));
+      map.setMinZoom(9);
+      map.fitBounds(bounds, { padding: [14, 14], duration: 0.8 });
+    } else if (center) {
+      map.setMaxBounds(null);
+      map.setMinZoom(6);
+      map.flyTo([center.lat, center.lng], center.zoom || 7, { duration: 0.9 });
+    }
+  }, [center?.lat, center?.lng, center?.zoom, selectedDistrict, lockedBounds]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -119,16 +136,16 @@ export default function TamilNaduMap({
     const geoLayer = L.geoJSON(zonesGeoJson, {
       style: (feature) => ({
         color: feature.properties.color || '#0ea5e9',
-        weight: 2,
-        opacity: 0.85,
+        weight: feature.properties.isBlock ? 1.5 : 2.5,
+        opacity: feature.properties.isBlock ? 0.7 : 0.9,
         fillColor: feature.properties.color || '#0ea5e9',
-        fillOpacity: 0.12,
-        dashArray: '5, 4',
+        fillOpacity: feature.properties.isBlock ? 0.09 : 0.16,
+        dashArray: feature.properties.isBlock ? '4, 4' : '6, 3',
       }),
       onEachFeature: (feature, layer) => {
         const p = feature.properties;
         layer.bindTooltip(
-          `<div style="font-size:12px;">
+          `<div style="font-size:12px;max-width:240px;white-space:normal;">
             <strong>${p.name}</strong><br/>
             <span style="color:#475569;">${p.localBodyType} • ${p.officerTitle}</span><br/>
             <span style="color:#64748b;font-size:11px;">${p.wardRange}</span>

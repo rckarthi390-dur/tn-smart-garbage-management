@@ -292,10 +292,10 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
       .prepare(
         `INSERT INTO reports (
           ticketCode, category, severityScore, description, status, lat, lng, address, areaName,
-          district, zoneId, zoneName, localBodyType, routingMethod, distanceToZoneHqMeters,
+          district, zoneId, zoneName, panchayatUnion, localBodyType, routingMethod, distanceToZoneHqMeters,
           beforePhotoUrl, reportedByUserId, reportedByName, guestToken,
           assignedOfficerId, assignedDistrictAdminId, upvotes, createdAt
-        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        ) VALUES (?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
       )
       .run(
         ticketCode,
@@ -309,6 +309,7 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
         geo.district,
         geo.zoneId,
         geo.zoneName,
+        geo.panchayatUnion || null,
         geo.localBodyType,
         geo.routingMethod,
         geo.distanceToZoneHqMeters,

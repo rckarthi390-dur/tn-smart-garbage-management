@@ -110,8 +110,15 @@ router.get('/summary', optionalAuth, (req, res) => {
     avgResolutionHours = Number((totalHrs / resolvedWithTimes.length).toFixed(1));
   }
 
-  const byDistrict = TN_DISTRICTS.map((d) => {
-    const dr = allReports.filter((r) => r.district === d.name);
+  const districtPool =
+    (req.user?.role === 'DISTRICT_ADMIN' || req.user?.role === 'ZONE_OFFICER') &&
+    req.user.district &&
+    req.user.district !== 'All'
+      ? TN_DISTRICTS.filter((d) => d.name.toLowerCase() === req.user.district.toLowerCase())
+      : TN_DISTRICTS;
+
+  const byDistrict = districtPool.map((d) => {
+    const dr = allReports.filter((r) => (r.district || '').toLowerCase() === d.name.toLowerCase());
     const dTotal = dr.length;
     const dPending = dr.filter((r) => r.status === 'Pending').length;
     const dAssigned = dr.filter((r) => r.status === 'Assigned').length;

@@ -227,9 +227,16 @@ export default function TicketModal({
                 Location Details
               </div>
               <p className="text-slate-600 leading-relaxed">{report.address || report.areaName}</p>
-              <p className="text-[11px] text-slate-500">
-                Zone: <span className="font-medium text-slate-700">{report.zoneName}</span> • {report.district} District
+              <p className="text-[11px] text-slate-600">
+                Responsible Panchayat:{' '}
+                <span className="font-semibold text-teal-800">{report.zoneName}</span> •{' '}
+                {report.district} District
               </p>
+              {report.panchayatUnion && (
+                <p className="text-[11px] text-slate-500">
+                  Block / Union: <span className="font-medium text-slate-700">{report.panchayatUnion}</span>
+                </p>
+              )}
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">

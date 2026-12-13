@@ -95,5 +95,8 @@ try {
 try {
   db.exec('ALTER TABLE reports ADD COLUMN escalatedAt TEXT;');
 } catch {}
+try {
+  db.exec('ALTER TABLE reports ADD COLUMN panchayatUnion TEXT;');
+} catch {}
 
 module.exports = db;

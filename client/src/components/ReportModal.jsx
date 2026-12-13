@@ -301,6 +301,12 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                 <span className="font-semibold">District &amp; Panchayat / Zone:</span>{' '}
                 {submitResult.report.district} • {submitResult.report.zoneName}
               </div>
+              {submitResult.report.panchayatUnion && (
+                <div>
+                  <span className="font-semibold">Panchayat Union (Block):</span>{' '}
+                  {submitResult.report.panchayatUnion}
+                </div>
+              )}
               {submitResult.report.address && (
                 <div className="break-words">
                   <span className="font-semibold">Tracked Address:</span>{' '}
@@ -455,6 +461,11 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                         Auto-Detected: {geoInfo.district} District • {geoInfo.zoneName}
                       </span>
                     </div>
+                    {geoInfo.panchayatUnion && (
+                      <div className="text-emerald-900 font-semibold">
+                        Block / Union: {geoInfo.panchayatUnion}
+                      </div>
+                    )}
                     <div className="text-emerald-800 break-words">
                       Address: {geoInfo.address}
                     </div>

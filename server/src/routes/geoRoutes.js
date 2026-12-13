@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { TN_DISTRICTS, getZonesFeatureCollection } = require('../data/tnZones');
+const { DINDIGUL_BLOCKS } = require('../data/dindigulPanchayats');
 const { detectLocationAndZone, distanceMeters } = require('../services/geoService');
 
 const router = express.Router();
@@ -15,6 +16,16 @@ router.get('/districts', (req, res) => {
 router.get('/zones', (req, res) => {
   const { district } = req.query;
   res.json(getZonesFeatureCollection(district));
+});
+
+router.get('/dindigul-panchayats', (req, res) => {
+  const totalPanchayats = DINDIGUL_BLOCKS.reduce((sum, b) => sum + b.panchayats.length, 0);
+  res.json({
+    district: 'Dindigul',
+    totalBlocks: DINDIGUL_BLOCKS.length,
+    totalPanchayats,
+    blocks: DINDIGUL_BLOCKS,
+  });
 });
 
 router.post('/detect', async (req, res) => {

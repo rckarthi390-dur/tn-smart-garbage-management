@@ -1,13 +1,14 @@
 // Tamil Nadu Districts & GeoJSON Administrative Zone Polygons
 // Coordinates use GeoJSON standard [longitude, latitude]
+const { DINDIGUL_BLOCKS } = require('./dindigulPanchayats');
 
 const TN_DISTRICTS = [
   {
     id: 'Dindigul',
     name: 'Dindigul',
-    center: { lat: 10.3624, lng: 77.9695 },
-    zoom: 12,
-    bbox: { minLat: 10.15, maxLat: 10.75, minLng: 77.35, maxLng: 78.35 },
+    center: { lat: 10.40, lng: 77.82 },
+    zoom: 10,
+    bbox: { minLat: 10.05, maxLat: 10.78, minLng: 77.25, maxLng: 78.36 },
   },
   {
     id: 'Madurai',
@@ -258,23 +259,50 @@ function getZonesFeatureCollection(districtFilter = null) {
     ? TN_ZONES.filter((z) => z.district.toLowerCase() === districtFilter.toLowerCase())
     : TN_ZONES;
 
+  const features = filtered.map((z) => ({
+    type: 'Feature',
+    properties: {
+      zoneId: z.zoneId,
+      name: z.name,
+      shortName: z.shortName,
+      district: z.district,
+      localBodyType: z.localBodyType,
+      officerTitle: z.officerTitle,
+      wardRange: z.wardRange,
+      color: z.color,
+      hq: z.hq,
+    },
+    geometry: z.geometry,
+  }));
+
+  if (districtFilter && districtFilter.toLowerCase() === 'dindigul') {
+    for (const blk of DINDIGUL_BLOCKS) {
+      features.push({
+        type: 'Feature',
+        properties: {
+          zoneId: blk.blockId,
+          name: `${blk.en} Panchayat Union (${blk.ta})`,
+          shortName: blk.en,
+          district: 'Dindigul',
+          localBodyType: 'Panchayat Union (Block)',
+          officerTitle: 'Block Development Officer / Village Panchayat EO',
+          wardRange: `${blk.panchayats.length} Village Panchayats: ${blk.panchayats
+            .slice(0, 6)
+            .map((p) => p.en)
+            .join(', ')}${blk.panchayats.length > 6 ? '...' : ''}`,
+          color: blk.color,
+          hq: blk.hq,
+          isBlock: true,
+          panchayatCount: blk.panchayats.length,
+        },
+        geometry: blk.geometry,
+      });
+    }
+  }
+
   return {
     type: 'FeatureCollection',
-    features: filtered.map((z) => ({
-      type: 'Feature',
-      properties: {
-        zoneId: z.zoneId,
-        name: z.name,
-        shortName: z.shortName,
-        district: z.district,
-        localBodyType: z.localBodyType,
-        officerTitle: z.officerTitle,
-        wardRange: z.wardRange,
-        color: z.color,
-        hq: z.hq,
-      },
-      geometry: z.geometry,
-    })),
+    features,
   };
 }
 
