@@ -199,6 +199,7 @@ export default function OfficerDashboard({ user }) {
   const [zoneWorkers, setZoneWorkers] = useState([]);
   const [newWorkerForm, setNewWorkerForm] = useState({
     name: '',
+    zoneId: user.zoneId || 'dgl-tp-chinnalapatti',
     email: '',
     password: '',
     phone: '',
@@ -281,7 +282,13 @@ export default function OfficerDashboard({ user }) {
           ? apiFetch('/api/auth/zone-officers').catch(() => ({ zoneOfficers: [] }))
           : Promise.resolve({ zoneOfficers: [] }),
         isZoneOfficer
-          ? apiFetch('/api/auth/workers').catch(() => ({ workers: [] }))
+          ? apiFetch(
+              `/api/auth/workers${
+                isDindigulZoneOfficer && eoSelectedZoneId
+                  ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}`
+                  : ''
+              }`
+            ).catch(() => ({ workers: [] }))
           : Promise.resolve({ workers: [] }),
         (isDistrictAdmin && String(user.district || '').toLowerCase() === 'dindigul') ||
         (isStateAdmin && selectedDistrict === 'Dindigul') ||
@@ -326,8 +333,16 @@ export default function OfficerDashboard({ user }) {
   }, [user.id]);
 
   useEffect(() => {
-    setEoSelectedZoneId(user.zoneId || 'dgl-tp-chinnalapatti');
+    const nextZone = user.zoneId || 'dgl-tp-chinnalapatti';
+    setEoSelectedZoneId(nextZone);
+    setNewWorkerForm((p) => ({ ...p, zoneId: nextZone }));
   }, [user.id, user.zoneId]);
+
+  useEffect(() => {
+    if (isDindigulZoneOfficer && eoSelectedZoneId) {
+      setNewWorkerForm((p) => ({ ...p, zoneId: eoSelectedZoneId }));
+    }
+  }, [isDindigulZoneOfficer, eoSelectedZoneId]);
 
   useEffect(() => {
     loadAll();
@@ -345,14 +360,20 @@ export default function OfficerDashboard({ user }) {
         .catch((err) => setAdminFormError(err.message));
     }
     if (activeTab === 'sanitation-workers' && isZoneOfficer) {
-      apiFetch('/api/auth/workers')
+      apiFetch(
+        `/api/auth/workers${
+          isDindigulZoneOfficer && eoSelectedZoneId
+            ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}`
+            : ''
+        }`
+      )
         .then((res) => {
           setWorkerFormError('');
           setZoneWorkers(res.workers || []);
         })
         .catch((err) => setWorkerFormError(err.message));
     }
-  }, [activeTab, isDistrictAdmin, isStateAdmin, isZoneOfficer]);
+  }, [activeTab, isDistrictAdmin, isStateAdmin, isZoneOfficer, isDindigulZoneOfficer, eoSelectedZoneId]);
 
   const mapCenter = useMemo(() => {
     if (isZoneOfficer && zonesGeoJson?.features?.length) {
@@ -736,12 +757,28 @@ export default function OfficerDashboard({ user }) {
     }
   }
 
+  function resolveWorkerZoneLabel(zId) {
+    if (!zId) return user.zoneName || user.district;
+    if (zId === 'dgl-corp-central') return 'Dindigul Corporation Central Zone';
+    if (zId === 'dgl-corp-north') return 'Dindigul Corporation North Zone';
+    const tp = dindigulTownPanchayats.find((t) => t.zoneId === zId);
+    if (tp) return tp.name;
+    const blk = dindigulBlocks.find((b) => b.blockId === zId);
+    if (blk) return `${blk.en} Panchayat Union (${blk.ta})`;
+    const vp = dindigulVillageOptions.find((v) => v.zoneId === zId);
+    if (vp) return vp.name;
+    if (zId === user.zoneId && user.zoneName) return user.zoneName;
+    return activeEoZoneLabel || user.zoneName || user.district;
+  }
+
   async function handleCreateWorker(e) {
     e.preventDefault();
     setWorkerFormError('');
     setCreatedWorkerCreds(null);
     setCreatingWorker(true);
     try {
+      const targetZoneId = newWorkerForm.zoneId || eoSelectedZoneId || user.zoneId || '';
+      const targetZoneName = resolveWorkerZoneLabel(targetZoneId);
       const res = await apiFetch('/api/auth/workers', {
         method: 'POST',
         body: JSON.stringify({
@@ -749,19 +786,26 @@ export default function OfficerDashboard({ user }) {
           email: newWorkerForm.email,
           password: newWorkerForm.password,
           phone: newWorkerForm.phone,
+          zoneId: targetZoneId,
+          zoneName: targetZoneName,
         }),
       });
 
       setCreatedWorkerCreds({
         name: res.worker.name,
-        zone: res.worker.zoneName || user.zoneName || user.district,
+        zone: res.worker.zoneName || targetZoneName,
         email: res.worker.email,
         password: newWorkerForm.password,
       });
-      setZoneWorkers((prev) => [res.worker, ...prev]);
+      if (!isDindigulZoneOfficer || targetZoneId === eoSelectedZoneId) {
+        setZoneWorkers((prev) => [res.worker, ...prev]);
+      } else {
+        setEoSelectedZoneId(targetZoneId);
+      }
       setToast(res.message);
       setNewWorkerForm({
         name: '',
+        zoneId: targetZoneId,
         email: '',
         password: '',
         phone: '',
@@ -2426,7 +2470,10 @@ export default function OfficerDashboard({ user }) {
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Create mobile login access for field Sanitation Workers under{' '}
-                <span className="font-semibold text-slate-700">{user.zoneName || user.district}</span>.
+                <span className="font-semibold text-slate-700">
+                  {resolveWorkerZoneLabel(newWorkerForm.zoneId || eoSelectedZoneId)}
+                </span>
+                .
               </p>
             </div>
 
@@ -2469,11 +2516,56 @@ export default function OfficerDashboard({ user }) {
             <form onSubmit={handleCreateWorker} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Assigned Town Panchayat / Zone
+                  Assigned Town Panchayat / Zone *
                 </label>
-                <div className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 break-words">
-                  {user.zoneName || user.district} ({user.district})
-                </div>
+                {isDindigulZoneOfficer ? (
+                  <select
+                    required
+                    value={newWorkerForm.zoneId || eoSelectedZoneId}
+                    onChange={(e) => {
+                      const zId = e.target.value;
+                      setNewWorkerForm((p) => ({ ...p, zoneId: zId }));
+                      setEoSelectedZoneId(zId);
+                    }}
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-medium text-slate-800"
+                  >
+                    <optgroup label="Dindigul Corporation">
+                      <option value="dgl-corp-central">Dindigul Corporation Central Zone</option>
+                      <option value="dgl-corp-north">Dindigul Corporation North Zone</option>
+                    </optgroup>
+                    {dindigulTownPanchayats.length > 0 && (
+                      <optgroup label="Dindigul 23 Town Panchayats (பேரூராட்சிகள்)">
+                        {dindigulTownPanchayats.map((tp) => (
+                          <option key={tp.zoneId} value={tp.zoneId}>
+                            {tp.en} Town Panchayat ({tp.ta})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {dindigulBlocks.length > 0 && (
+                      <optgroup label="Dindigul 14 Panchayat Unions (Blocks)">
+                        {dindigulBlocks.map((b) => (
+                          <option key={b.blockId} value={b.blockId}>
+                            {b.en} Panchayat Union ({b.ta})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {dindigulVillageOptions.length > 0 && (
+                      <optgroup label="All 308 Village Panchayats">
+                        {dindigulVillageOptions.map((vp) => (
+                          <option key={vp.zoneId} value={vp.zoneId}>
+                            {vp.name} ({vp.blockName})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                ) : (
+                  <div className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 break-words">
+                    {user.zoneName || user.district} ({user.district})
+                  </div>
+                )}
               </div>
 
               <div>
@@ -2548,7 +2640,7 @@ export default function OfficerDashboard({ user }) {
             <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                {user.zoneName || user.district} Sanitation Workers ({zoneWorkers.length})
+                {isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName || user.district} Sanitation Workers ({zoneWorkers.length})
               </span>
             </h3>
 

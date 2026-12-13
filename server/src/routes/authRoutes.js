@@ -440,21 +440,49 @@ router.delete('/zone-officers/:id', authenticate, requireRole('DISTRICT_ADMIN', 
 // Zone Officer (EO or SI): list Sanitation Workers in their Town Panchayat / Corporation Zone
 router.get('/workers', authenticate, requireZoneOfficer, (req, res) => {
   const actor = req.zoneActor;
-  const workers = actor.zoneId
-    ? db
-        .prepare(
-          `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
-           FROM users WHERE role = 'WORKER' AND zoneId = ?
-           ORDER BY datetime(createdAt) DESC, id DESC`
-        )
-        .all(actor.zoneId)
-    : db
-        .prepare(
-          `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
-           FROM users WHERE role = 'WORKER' AND district = ?
-           ORDER BY datetime(createdAt) DESC, id DESC`
-        )
-        .all(actor.district);
+  const isDglActor = String(actor.district || '').toLowerCase() === 'dindigul';
+  const targetZoneId =
+    isDglActor && req.query.zoneId && req.query.zoneId !== 'All'
+      ? String(req.query.zoneId).trim()
+      : actor.zoneId;
+
+  let workers = [];
+  if (targetZoneId && isDglActor && targetZoneId.startsWith('dgl-blk-')) {
+    const blkSlug = targetZoneId.replace(/^dgl-blk-/, '');
+    workers = db
+      .prepare(
+        `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+         FROM users WHERE role = 'WORKER' AND lower(district) = 'dindigul'
+           AND (zoneId = ? OR zoneId LIKE ?${targetZoneId === 'dgl-blk-batlagundu' ? " OR zoneId = 'dgl-tp-batlagundu'" : ''})
+         ORDER BY datetime(createdAt) DESC, id DESC`
+      )
+      .all(targetZoneId, `dgl-vp-${blkSlug}-%`);
+  } else if (targetZoneId && isDglActor && targetZoneId === 'dgl-tp-batlagundu') {
+    workers = db
+      .prepare(
+        `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+         FROM users WHERE role = 'WORKER' AND lower(district) = 'dindigul'
+           AND zoneId IN ('dgl-tp-batlagundu', 'dgl-blk-batlagundu')
+         ORDER BY datetime(createdAt) DESC, id DESC`
+      )
+      .all();
+  } else if (targetZoneId) {
+    workers = db
+      .prepare(
+        `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+         FROM users WHERE role = 'WORKER' AND zoneId = ?
+         ORDER BY datetime(createdAt) DESC, id DESC`
+      )
+      .all(targetZoneId);
+  } else {
+    workers = db
+      .prepare(
+        `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
+         FROM users WHERE role = 'WORKER' AND district = ?
+         ORDER BY datetime(createdAt) DESC, id DESC`
+      )
+      .all(actor.district);
+  }
 
   const countStmt = db.prepare(
     `SELECT COUNT(*) AS activeTasks FROM reports WHERE assignedWorkerId = ? AND status = 'Assigned'`
@@ -467,10 +495,11 @@ router.get('/workers', authenticate, requireZoneOfficer, (req, res) => {
   res.json({ workers: enriched });
 });
 
-// Zone Officer (EO or SI): create Sanitation Worker login access in their Zone
+// Zone Officer (EO or SI): create Sanitation Worker login access in their Zone / selected Dindigul Panchayat
 router.post('/workers', authenticate, requireZoneOfficer, (req, res) => {
   const actor = req.zoneActor;
-  const { name, email, password, phone = '' } = req.body || {};
+  const isDglActor = String(actor.district || '').toLowerCase() === 'dindigul';
+  const { name, email, password, phone = '', zoneId: bodyZoneId, zoneName: bodyZoneName } = req.body || {};
 
   if (!name || !email || !password) {
     return res.status(400).json({
@@ -488,6 +517,15 @@ router.post('/workers', authenticate, requireZoneOfficer, (req, res) => {
     return res.status(409).json({ error: 'An account with this email already exists' });
   }
 
+  const assignedZoneId =
+    isDglActor && bodyZoneId && String(bodyZoneId).trim()
+      ? String(bodyZoneId).trim()
+      : actor.zoneId || null;
+  const assignedZoneName =
+    isDglActor && bodyZoneName && String(bodyZoneName).trim()
+      ? String(bodyZoneName).trim()
+      : actor.zoneName || `${actor.district || 'TN'} Zone`;
+
   const passwordHash = bcrypt.hashSync(String(password), 8);
   const info = db
     .prepare(
@@ -499,14 +537,14 @@ router.post('/workers', authenticate, requireZoneOfficer, (req, res) => {
       String(email).trim().toLowerCase(),
       passwordHash,
       actor.district || 'Dindigul',
-      actor.zoneId || null,
-      actor.zoneName || `${actor.district || 'TN'} Zone`,
+      assignedZoneId,
+      assignedZoneName,
       String(phone).trim()
     );
 
   const created = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
   res.status(201).json({
-    message: `Sanitation Worker login created for ${actor.zoneName || actor.district}`,
+    message: `Sanitation Worker login created for ${assignedZoneName}`,
     worker: { ...sanitizeUser(created), activeTasks: 0 },
   });
 });
@@ -514,6 +552,7 @@ router.post('/workers', authenticate, requireZoneOfficer, (req, res) => {
 // Zone Officer (EO or SI): update Sanitation Worker account in their Zone
 router.patch('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
   const actor = req.zoneActor;
+  const isDglActor = String(actor.district || '').toLowerCase() === 'dindigul';
   const targetId = Number(req.params.id);
   const target = db
     .prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`)
@@ -522,7 +561,11 @@ router.patch('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
   if (!target) {
     return res.status(404).json({ error: 'Sanitation Worker account not found' });
   }
-  if (
+  if (isDglActor) {
+    if (String(target.district || '').toLowerCase() !== 'dindigul') {
+      return res.status(403).json({ error: 'Cannot edit sanitation workers outside Dindigul district' });
+    }
+  } else if (
     (actor.zoneId && target.zoneId !== actor.zoneId) ||
     (!actor.zoneId && actor.district && target.district !== actor.district)
   ) {
@@ -578,6 +621,7 @@ router.patch('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
 // Zone Officer (EO or SI): remove custom-created Sanitation Worker account
 router.delete('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
   const actor = req.zoneActor;
+  const isDglActor = String(actor.district || '').toLowerCase() === 'dindigul';
   const targetId = Number(req.params.id);
   const target = db
     .prepare(`SELECT * FROM users WHERE id = ? AND role = 'WORKER'`)
@@ -586,7 +630,11 @@ router.delete('/workers/:id', authenticate, requireZoneOfficer, (req, res) => {
   if (!target) {
     return res.status(404).json({ error: 'Sanitation Worker account not found' });
   }
-  if (
+  if (isDglActor) {
+    if (String(target.district || '').toLowerCase() !== 'dindigul') {
+      return res.status(403).json({ error: 'Cannot remove sanitation workers outside Dindigul district' });
+    }
+  } else if (
     (actor.zoneId && target.zoneId !== actor.zoneId) ||
     (!actor.zoneId && actor.district && target.district !== actor.district)
   ) {
