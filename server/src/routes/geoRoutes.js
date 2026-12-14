@@ -70,6 +70,15 @@ router.post('/detect', async (req, res) => {
       )
       .get(detected.zoneId, detected.zoneName, detected.district);
 
+    const assignedWorkers = db
+      .prepare(
+        `SELECT id, name, district, zoneId, zoneName, phone
+         FROM users
+         WHERE role = 'WORKER'
+           AND (zoneId = ? OR (lower(zoneName) = lower(?) AND lower(district) = lower(?)))`
+      )
+      .all(detected.zoneId, detected.zoneName, detected.district);
+
     const districtAdmin = db
       .prepare(
         `SELECT id, name, officerSubRole, district, zoneName, phone
@@ -82,6 +91,7 @@ router.post('/detect', async (req, res) => {
     res.json({
       ...detected,
       assignedOfficer: officer || null,
+      assignedWorkers: assignedWorkers || [],
       assignedDistrictAdmin: districtAdmin || null,
       nearbyDuplicate,
     });

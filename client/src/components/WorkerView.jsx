@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
+  BellRing,
   Building2,
   Camera,
   CheckCircle2,
@@ -9,8 +11,10 @@ import {
   MapPin,
   Navigation,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import { apiFetch, assetUrl } from '../api';
+import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
 import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
@@ -92,6 +96,48 @@ export default function WorkerView({ user }) {
   const [resolveTarget, setResolveTarget] = useState(null);
   const [toast, setToast] = useState('');
   const [loading, setLoading] = useState(true);
+  const [notifications, setNotifications] = useState([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [liveNotifBanner, setLiveNotifBanner] = useState(null);
+  const knownNotifIdsRef = useRef(new Set());
+  const firstNotifPollRef = useRef(true);
+
+  async function loadNotifications({ silent = false } = {}) {
+    try {
+      const res = await apiFetch('/api/reports/notifications');
+      const list = res.notifications || [];
+      setNotifications(list);
+
+      if (firstNotifPollRef.current) {
+        list.forEach((n) => knownNotifIdsRef.current.add(n.id));
+        const latestUnread = list.find((n) => !n.isRead);
+        if (latestUnread && !silent) {
+          setLiveNotifBanner(latestUnread);
+        }
+        firstNotifPollRef.current = false;
+      } else {
+        let hasNew = false;
+        for (const n of list) {
+          if (!knownNotifIdsRef.current.has(n.id)) {
+            knownNotifIdsRef.current.add(n.id);
+            setLiveNotifBanner(n);
+            sendMobileNotification(n.title, n.message, n.ticketCode || 'tn-worker');
+            hasNew = true;
+          }
+        }
+        if (hasNew) {
+          loadTasks();
+        }
+      }
+    } catch {}
+  }
+
+  async function markNotificationsRead() {
+    try {
+      await apiFetch('/api/reports/notifications/read-all', { method: 'PATCH' });
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: 1 })));
+    } catch {}
+  }
 
   async function loadTasks() {
     setLoading(true);
@@ -128,6 +174,15 @@ export default function WorkerView({ user }) {
 
   useEffect(() => {
     setSelectedZoneId('__assigned__');
+    registerNotificationWorker();
+    knownNotifIdsRef.current = new Set();
+    firstNotifPollRef.current = true;
+    loadNotifications();
+  }, [user.id]);
+
+  useEffect(() => {
+    const timer = setInterval(() => loadNotifications({ silent: true }), 10000);
+    return () => clearInterval(timer);
   }, [user.id]);
 
   useEffect(() => {
@@ -327,6 +382,57 @@ export default function WorkerView({ user }) {
               <List className="w-3.5 h-3.5" /> Tasks ({filteredReports.length})
             </button>
           </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen((o) => !o);
+                if (!notifOpen) markNotificationsRead();
+              }}
+              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800"
+              title="Notifications"
+            >
+              <Bell className="w-4 h-4" />
+              {notifications.filter((n) => !n.isRead).length > 0 && (
+                <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
+                  {notifications.filter((n) => !n.isRead).length}
+                </span>
+              )}
+            </button>
+
+            {notifOpen && (
+              <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-900">
+                    Panchayat &amp; Assigned Task Alerts
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setNotifOpen(false)}
+                    className="text-xs text-slate-500 hover:text-slate-800"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  {notifications.length === 0 ? (
+                    <div className="p-5 text-center text-xs text-slate-500">
+                      No new notifications yet.
+                    </div>
+                  ) : (
+                    notifications.map((n) => (
+                      <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
+                        <div className="font-bold text-slate-900">{n.title}</div>
+                        <p className="text-slate-600 leading-relaxed">{n.message}</p>
+                        <p className="text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={loadTasks}
             className="p-2 rounded-xl bg-slate-900 text-white"
@@ -336,6 +442,25 @@ export default function WorkerView({ user }) {
           </button>
         </div>
       </div>
+
+      {liveNotifBanner && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex items-start justify-between gap-3 shadow-sm">
+          <div className="flex items-start gap-2.5">
+            <BellRing className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">{liveNotifBanner.title}</div>
+              <div className="text-amber-800 mt-0.5">{liveNotifBanner.message}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveNotifBanner(null)}
+            className="p-1 rounded-lg hover:bg-amber-100 text-amber-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Status Filter & Summary Cards (Total Complaints / Pending / Assigned / Resolved) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

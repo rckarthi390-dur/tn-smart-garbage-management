@@ -404,7 +404,11 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
               )}
               <div>
                 <span className="font-semibold">Notified &amp; Routed To:</span>{' '}
-                {submitResult.report.assignedOfficerName || submitResult.report.zoneName} &amp;{' '}
+                {submitResult.report.assignedOfficerName || `${submitResult.report.zoneName} EO`}
+                {submitResult.report.assignedWorkerName
+                  ? `, Worker: ${submitResult.report.assignedWorkerName}`
+                  : `, ${submitResult.report.zoneName} Sanitation Worker(s)`}{' '}
+                &amp;{' '}
                 {submitResult.report.assignedDistrictCollectorate ||
                   `${submitResult.report.district} District Admin`}
               </div>
@@ -556,10 +560,13 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                       Address: {geoInfo.address}
                     </div>
                     <div className="text-emerald-900 font-medium break-words">
-                      Notifies &amp; Sends Report Only To:{' '}
+                      Notifies &amp; Sends Report Directly To:{' '}
                       {geoInfo.assignedOfficer
                         ? `${geoInfo.assignedOfficer.name} (${geoInfo.zoneName})`
-                        : geoInfo.zoneName}{' '}
+                        : `${geoInfo.zoneName} EO`}
+                      {geoInfo.assignedWorkers?.length > 0
+                        ? `, Worker: ${geoInfo.assignedWorkers.map((w) => w.name).join(', ')}`
+                        : `, ${geoInfo.zoneName} Sanitation Worker(s)`}{' '}
                       &amp;{' '}
                       {geoInfo.assignedDistrictAdmin
                         ? geoInfo.assignedDistrictAdmin.zoneName

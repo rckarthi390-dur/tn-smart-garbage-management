@@ -107,6 +107,11 @@ router.get('/', optionalAuth, (req, res) => {
         conditions.push(scopeSql.clause);
         params.push(...scopeSql.params);
         zoneScopeHandled = true;
+      } else if (req.user.zoneId) {
+        const scopeSql = buildZoneScopeSql(req.user, req.user.zoneId);
+        conditions.push(`(r.assignedWorkerId = ? OR (${scopeSql.clause}))`);
+        params.push(req.user.id, ...scopeSql.params);
+        zoneScopeHandled = true;
       } else {
         conditions.push('r.assignedWorkerId = ?');
         params.push(req.user.id);
@@ -259,7 +264,14 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
         const nowIso = new Date().toISOString();
         const notifyRecipients = new Set();
         if (existing.assignedOfficerId) notifyRecipients.add(existing.assignedOfficerId);
+        if (existing.assignedWorkerId) notifyRecipients.add(existing.assignedWorkerId);
         if (existing.assignedDistrictAdminId) notifyRecipients.add(existing.assignedDistrictAdminId);
+        const dupWorkers = db
+          .prepare(
+            `SELECT id FROM users WHERE role = 'WORKER' AND (zoneId = ? OR (lower(zoneName) = lower(?) AND lower(district) = lower(?)))`
+          )
+          .all(existing.zoneId, existing.zoneName, existing.district);
+        for (const w of dupWorkers) notifyRecipients.add(w.id);
         for (const recipientId of notifyRecipients) {
           db.prepare(
             `INSERT INTO notifications (recipientUserId, ticketCode, title, message, isRead, createdAt)
@@ -288,7 +300,7 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
       manualZoneId,
     });
 
-    // Route strictly to the detected Panchayat / Zone EO or SI + that District's District Admin
+    // Route strictly to the detected Panchayat / Zone EO or SI + Panchayat Sanitation Workers + District Admin
     const zoneOfficers = db
       .prepare(
         `SELECT id, name, officerSubRole, district, zoneId, zoneName
@@ -298,6 +310,15 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
       )
       .all(geo.zoneId, geo.zoneName, geo.district);
     const primaryOfficer = zoneOfficers[0] || null;
+
+    const zoneWorkers = db
+      .prepare(
+        `SELECT id, name, district, zoneId, zoneName
+         FROM users
+         WHERE role = 'WORKER'
+           AND (zoneId = ? OR (lower(zoneName) = lower(?) AND lower(district) = lower(?)))`
+      )
+      .all(geo.zoneId, geo.zoneName, geo.district);
 
     const districtAdmins = db
       .prepare(
@@ -365,12 +386,22 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
       );
     }
 
+    for (const wrk of zoneWorkers) {
+      insertNotif.run(
+        wrk.id,
+        ticketCode,
+        `New Panchayat Task • ${geo.zoneName}`,
+        `${category} reported at ${geo.areaName}. Address: ${geo.address}`,
+        createdAt
+      );
+    }
+
     for (const da of districtAdmins) {
       insertNotif.run(
         da.id,
         ticketCode,
         `New ${geo.district} Report • ${geo.zoneName}`,
-        `${category} reported at ${geo.areaName} (${geo.zoneName}). Routed to Panchayat/Zone Officer.`,
+        `${category} reported at ${geo.areaName} (${geo.zoneName}). Routed to Panchayat EO & Sanitation Worker(s).`,
         createdAt
       );
     }
@@ -378,7 +409,7 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
     const created = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(info.lastInsertRowid);
     res.status(201).json({
       duplicate: false,
-      message: `Ticket ${ticketCode} routed & notified to ${geo.zoneName} and ${geo.district} District Admin.`,
+      message: `Ticket ${ticketCode} routed & notified to ${geo.zoneName} EO, Sanitation Worker(s) & ${geo.district} District Admin.`,
       report: created,
     });
   } catch (err) {
@@ -523,6 +554,17 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
      WHERE id = ?`
   ).run(worker.id, req.user.id, nowIso, reportId);
 
+  db.prepare(
+    `INSERT INTO notifications (recipientUserId, ticketCode, title, message, isRead, createdAt)
+     VALUES (?, ?, ?, ?, 0, ?)`
+  ).run(
+    worker.id,
+    report.ticketCode,
+    `Assigned Task • ${report.ticketCode}`,
+    `${report.category} at ${report.areaName} (${report.zoneName}) assigned to you by ${req.user.name}.`,
+    nowIso
+  );
+
   const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
   res.json({ message: `Assigned to ${worker.name}`, report: updated });
 });
@@ -564,6 +606,7 @@ router.patch(
     db.prepare(
       `UPDATE reports
        SET status = 'Resolved',
+           assignedWorkerId = COALESCE(assignedWorkerId, ?),
            afterPhotoUrl = ?,
            resolvedAt = ?,
            resolvedLat = ?,
@@ -571,7 +614,16 @@ router.patch(
            resolvedDistanceMeters = ?,
            workerNotes = ?
        WHERE id = ?`
-    ).run(afterPhotoUrl, new Date().toISOString(), rLat, rLng, resolvedDistanceMeters, workerNotes.trim(), reportId);
+    ).run(
+      req.user.role === 'WORKER' ? req.user.id : null,
+      afterPhotoUrl,
+      new Date().toISOString(),
+      rLat,
+      rLng,
+      resolvedDistanceMeters,
+      workerNotes.trim(),
+      reportId
+    );
 
     const updated = db.prepare(`${REPORT_SELECT} WHERE r.id = ?`).get(reportId);
     res.json({
