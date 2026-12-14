@@ -22,8 +22,9 @@ const PRIMARY_DEMO_ROLES = [
     title: 'Citizen (Public User)',
     subtitle: 'Capture photo with live GPS and track cleanup status',
     tier: 'Public Access',
-    accentBorder: 'border-l-emerald-600',
-    iconColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    accentBorder: 'border-l-[#1f7a5c]',
+    tierPill: 'bg-[#f6e8e3] text-[#9c4221]',
+    iconColor: 'text-[#1f7a5c] bg-[#eaf5f0] border-[#cce6db]',
     icon: Camera,
   },
   {
@@ -31,8 +32,9 @@ const PRIMARY_DEMO_ROLES = [
     title: 'Executive Officer (EO)',
     subtitle: 'Town Panchayat ward queue, alerts, and worker dispatch',
     tier: 'Tier 3 • Town Panchayat',
-    accentBorder: 'border-l-amber-600',
-    iconColor: 'text-amber-700 bg-amber-50 border-amber-200',
+    accentBorder: 'border-l-[#c85a32]',
+    tierPill: 'bg-[#f6ece3] text-[#9c4221]',
+    iconColor: 'text-[#c85a32] bg-[#fbf1ec] border-[#f0d8cc]',
     icon: UserCheck,
   },
   {
@@ -40,8 +42,9 @@ const PRIMARY_DEMO_ROLES = [
     title: 'Sanitary Inspector (SI)',
     subtitle: 'Municipal Corporation zone queue and field oversight',
     tier: 'Tier 3 • Corporation',
-    accentBorder: 'border-l-sky-600',
-    iconColor: 'text-sky-700 bg-sky-50 border-sky-200',
+    accentBorder: 'border-l-[#0369a1]',
+    tierPill: 'bg-[#e8f2f8] text-[#075985]',
+    iconColor: 'text-[#0369a1] bg-[#eff7fc] border-[#cce4f2]',
     icon: ShieldCheck,
   },
   {
@@ -49,8 +52,9 @@ const PRIMARY_DEMO_ROLES = [
     title: 'Sanitation Worker',
     subtitle: 'Navigate to spot via map and upload cleaning photo proof',
     tier: 'Tier 4 • Field Staff',
-    accentBorder: 'border-l-teal-600',
-    iconColor: 'text-teal-700 bg-teal-50 border-teal-200',
+    accentBorder: 'border-l-[#b45309]',
+    tierPill: 'bg-[#f8efe3] text-[#92400e]',
+    iconColor: 'text-[#b45309] bg-[#fdf6ec] border-[#f3dfc4]',
     icon: Truck,
   },
   {
@@ -58,8 +62,9 @@ const PRIMARY_DEMO_ROLES = [
     title: 'District Admin',
     subtitle: 'District Collectorate oversight across EOs, SIs, and blocks',
     tier: 'Tier 2 • Collectorate',
-    accentBorder: 'border-l-slate-700',
-    iconColor: 'text-slate-700 bg-slate-100 border-slate-200',
+    accentBorder: 'border-l-[#3f3f46]',
+    tierPill: 'bg-[#f1efe9] text-[#3f3f46]',
+    iconColor: 'text-[#3f3f46] bg-[#f4f3ef] border-[#e2dfd7]',
     icon: Building2,
   },
   {
@@ -67,8 +72,9 @@ const PRIMARY_DEMO_ROLES = [
     title: 'State Super Admin',
     subtitle: 'Tamil Nadu Commissionerate map, analytics, and escalation',
     tier: 'Tier 1 • State CMA',
-    accentBorder: 'border-l-emerald-800',
-    iconColor: 'text-emerald-900 bg-emerald-50 border-emerald-200',
+    accentBorder: 'border-l-[#194532]',
+    tierPill: 'bg-[#e7f1ec] text-[#194532]',
+    iconColor: 'text-[#194532] bg-[#edf5f1] border-[#cde0d6]',
     icon: Globe,
   },
 ];
@@ -127,6 +133,55 @@ const GOVERNANCE_TIERS = [
   },
 ];
 
+function TamilNaduSanitationEmblem() {
+  return (
+    <svg
+      viewBox="0 0 96 104"
+      className="w-16 h-[72px] sm:w-20 sm:h-[88px] shrink-0"
+      fill="none"
+      aria-hidden="true"
+    >
+      {/* Simplified Tamil Nadu silhouette */}
+      <path
+        d="M52 8 L63 11 L74 19 L72 28 L76 37 L69 47 L67 56 L58 63 L52 72 L47 84 L41 95 L34 90 L30 79 L25 69 L19 60 L12 52 L17 42 L26 36 L30 27 L38 21 L44 13 Z"
+        fill="#fdf8f3"
+        stroke="#c85a32"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Location pin inside map */}
+      <path
+        d="M46 29 C39.9 29 35 33.9 35 40 C35 48.2 46 58 46 58 C46 58 57 48.2 57 40 C57 33.9 52.1 29 46 29 Z"
+        fill="#f7e6de"
+        stroke="#c85a32"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <circle cx="46" cy="40" r="3.8" fill="#c85a32" />
+      {/* Clean broom accent */}
+      <path
+        d="M78 55 L64 70"
+        stroke="#194532"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M61 68 L67 74 L59 86 L49 77 Z"
+        fill="#eaf3ee"
+        stroke="#194532"
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M54 81 L57 77 M57 84 L60 80"
+        stroke="#c85a32"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function AuthPortal({ onLogin, onGuestCitizen }) {
   const [authTab, setAuthTab] = useState('demo');
   const [loadingKey, setLoadingKey] = useState(null);
@@ -170,37 +225,37 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f8f7] text-slate-900 flex flex-col">
-      {/* Top Civic Utility Header */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-[#f4efe6] text-[#1c1b18] flex flex-col">
+      {/* Floating Card Header Bar */}
+      <header className="sticky top-0 z-30 pt-3 px-3 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl border border-[#e6dfd3] shadow-sm px-3.5 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#0b2a24] text-white flex items-center justify-center shrink-0 shadow-sm">
-              <MapPin className="w-4 h-4 text-emerald-300" />
+            <div className="w-10 h-10 rounded-xl bg-[#194532] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <MapPin className="w-4 h-4 text-emerald-200" />
             </div>
             <div className="min-w-0">
-              <div className="font-display font-extrabold text-sm sm:text-base tracking-tight text-slate-900 truncate">
+              <div className="font-display font-extrabold text-sm sm:text-base tracking-tight text-[#1a1917] truncate">
                 TN CleanSmart Portal
               </div>
-              <div className="text-[11px] text-slate-500 truncate">
-                Tamil Nadu Municipal &amp; Panchayat Sanitation Grid
+              <div className="text-[11px] text-[#666057] leading-tight line-clamp-2 sm:truncate">
+                Tamil Nadu Municipal &amp; Panchayat Administration
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setAuthTab('credentials')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#ddd5c7] bg-[#faf7f2] hover:bg-[#f2ece1] text-[#2a2723] text-xs font-semibold transition"
             >
-              <KeyRound className="w-3.5 h-3.5 text-slate-600" />
+              <KeyRound className="w-3.5 h-3.5 text-[#5c564e]" />
               Official Sign In
             </button>
             <button
               type="button"
               onClick={onGuestCitizen}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-[#0d625b] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#194532] hover:bg-[#133627] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm transition"
             >
               <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               <span>Report Garbage</span>
@@ -211,55 +266,62 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
 
       {/* Main Portal Stage */}
       <main className="flex-1">
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
-            {/* Left Column: Civic Value Proposition & Live Geo-Routing Flow */}
-            <div className="lg:col-span-5 space-y-5 lg:space-y-6 portal-enter">
-              <div className="space-y-3 sm:space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 shadow-sm">
-                  <span className="w-2 h-2 rounded-full bg-emerald-600" />
-                  Zero-Sensor Public Sanitation Platform • Tamil Nadu
-                </div>
+        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 lg:py-10">
+          {/* Status Badge Pill */}
+          <div className="mb-3.5 sm:mb-5 portal-enter">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#e6dfd3] text-[11px] font-semibold text-[#3f3a33] shadow-sm">
+              <span className="w-2 h-2 rounded-full bg-[#c85a32] shrink-0" />
+              <span>Zero-Sensor Public Sanitation Platform • Tamil Nadu</span>
+            </div>
+          </div>
 
-                <h1 className="font-display text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-slate-950 tracking-tight leading-[1.15]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start">
+            {/* Left Column: Hero Card + Desktop Dispatch Pipeline */}
+            <div className="lg:col-span-5 space-y-4 lg:space-y-5 portal-enter">
+              <div className="bg-white rounded-2xl border border-[#e6dfd3] p-5 sm:p-6 shadow-sm space-y-4">
+                <h1 className="font-display text-[22px] sm:text-3xl lg:text-[34px] font-extrabold text-[#181715] tracking-tight leading-[1.18]">
                   Report garbage anywhere in Tamil Nadu.
                 </h1>
 
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-                  Citizens capture live spot photos with device GPS. Complaints route automatically
-                  to the exact Town Panchayat Executive Officer, Corporation Sanitary Inspector, and
-                  Field Sanitation Worker.
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs sm:text-sm text-[#57524a] leading-relaxed flex-1">
+                    Citizens capture live spot photos with device GPS. Complaints route
+                    automatically to the exact Town Panchayat Executive Officer, Corporation
+                    Sanitary Inspector, and Field Sanitation Worker.
+                  </p>
+                  <TamilNaduSanitationEmblem />
+                </div>
+
+                {/* Desktop-only quick actions */}
+                <div className="hidden lg:flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={onGuestCitizen}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#194532] hover:bg-[#133627] active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition"
+                  >
+                    <Camera className="w-4 h-4 text-emerald-200" />
+                    Report Garbage as Citizen
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthTab('credentials')}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#ddd5c7] text-[#2a2723] text-sm font-semibold transition"
+                  >
+                    <Lock className="w-4 h-4 text-[#666057]" />
+                    Officer Email Login
+                  </button>
+                </div>
               </div>
 
-              <div className="hidden lg:flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={onGuestCitizen}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0b2a24] hover:bg-[#123d35] active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition"
-                >
-                  <Camera className="w-4 h-4 text-emerald-300" />
-                  Report Garbage as Citizen
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthTab('credentials')}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold transition"
-                >
-                  <Lock className="w-4 h-4 text-slate-500" />
-                  Officer Email Login
-                </button>
-              </div>
-
-              {/* Live Workflow Diagram Card (Desktop) */}
-              <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              {/* Automated Dispatch Pipeline (Desktop only, hidden on mobile) */}
+              <div className="hidden lg:block bg-white rounded-2xl border border-[#e6dfd3] p-5 space-y-3.5 shadow-sm">
+                <div className="flex items-center justify-between border-b border-[#f0eae0] pb-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#3f3a33]">
                     Automated Dispatch Pipeline
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#194532]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#194532] animate-pulse" />
                     Turf.js + OSM
                   </span>
                 </div>
@@ -269,17 +331,17 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                     const StepIcon = item.icon;
                     return (
                       <div key={item.step} className="flex items-start gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 mt-0.5">
-                          <StepIcon className="w-3.5 h-3.5 text-teal-700" />
+                        <div className="w-7 h-7 rounded-lg bg-[#f6f2eb] border border-[#e6dfd3] flex items-center justify-center shrink-0 mt-0.5">
+                          <StepIcon className="w-3.5 h-3.5 text-[#194532]" />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] font-bold text-slate-400">
+                            <span className="font-mono text-[10px] font-bold text-[#9c9488]">
                               {item.step}
                             </span>
-                            <span className="text-xs font-bold text-slate-900">{item.title}</span>
+                            <span className="text-xs font-bold text-[#1a1917]">{item.title}</span>
                           </div>
-                          <p className="text-[11px] text-slate-500 leading-relaxed mt-0.5">
+                          <p className="text-[11px] text-[#666057] leading-relaxed mt-0.5">
                             {item.detail}
                           </p>
                         </div>
@@ -290,31 +352,31 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
               </div>
             </div>
 
-            {/* Right Column: Role Access & Official Login Console */}
+            {/* Right Column: Portal Access & Role Console */}
             <div className="lg:col-span-7 portal-enter">
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                {/* Console Header & Mode Switcher */}
-                <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-white rounded-2xl border border-[#e6dfd3] shadow-sm overflow-hidden">
+                {/* Console Header & Segmented Switcher */}
+                <div className="px-4 sm:px-6 pt-5 pb-4 border-b border-[#efe9de] bg-[#fbf9f5] space-y-3.5">
                   <div>
-                    <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
+                    <h2 className="font-display text-base sm:text-lg font-bold text-[#1a1917]">
                       Portal Access &amp; Role Console
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-[#666057] mt-0.5">
                       Enter via one-click demonstration roles or official credentials.
                     </p>
                   </div>
 
-                  <div className="inline-flex p-1 rounded-xl bg-slate-200/80 self-start sm:self-auto">
+                  <div className="inline-flex p-1 rounded-xl bg-[#f1ece2] border border-[#e6dfd3]">
                     <button
                       type="button"
                       onClick={() => {
                         setAuthTab('demo');
                         setError('');
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                         authTab === 'demo'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-[#1a1917] shadow-sm'
+                          : 'text-[#666057] hover:text-[#1a1917]'
                       }`}
                     >
                       Quick Role Access
@@ -325,10 +387,10 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                         setAuthTab('credentials');
                         setError('');
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                         authTab === 'credentials'
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white text-[#1a1917] shadow-sm'
+                          : 'text-[#666057] hover:text-[#1a1917]'
                       }`}
                     >
                       Email Sign In
@@ -336,7 +398,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   </div>
                 </div>
 
-                <div className="p-5 sm:p-6">
+                <div className="p-4 sm:p-6">
                   {error && (
                     <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
                       {error}
@@ -344,47 +406,47 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   )}
 
                   {authTab === 'demo' ? (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {PRIMARY_DEMO_ROLES.map((item) => {
-                          const Icon = item.icon;
-                          const isBusy = loadingKey === item.demoKey;
-                          return (
-                            <button
-                              key={item.demoKey}
-                              type="button"
-                              disabled={Boolean(loadingKey)}
-                              onClick={() => handleDemoLogin(item.demoKey)}
-                              className={`group text-left p-4 rounded-xl bg-white border border-slate-200 border-l-4 ${item.accentBorder} hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:translate-y-0 disabled:opacity-60 transition-all duration-150 flex flex-col justify-between gap-3`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className={`p-2 rounded-lg border ${item.iconColor}`}>
-                                  <Icon className="w-4 h-4" />
-                                </div>
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                                  {item.tier}
-                                </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {PRIMARY_DEMO_ROLES.map((item) => {
+                        const Icon = item.icon;
+                        const isBusy = loadingKey === item.demoKey;
+                        return (
+                          <button
+                            key={item.demoKey}
+                            type="button"
+                            disabled={Boolean(loadingKey)}
+                            onClick={() => handleDemoLogin(item.demoKey)}
+                            className={`group text-left p-4 rounded-xl bg-white border border-[#e6dfd3] border-l-4 ${item.accentBorder} hover:-translate-y-0.5 hover:border-[#d4cab8] hover:shadow-md active:translate-y-0 disabled:opacity-60 transition-all duration-150 flex flex-col justify-between gap-3`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className={`p-2 rounded-lg border ${item.iconColor}`}>
+                                <Icon className="w-4 h-4" />
                               </div>
+                              <span
+                                className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${item.tierPill}`}
+                              >
+                                {item.tier}
+                              </span>
+                            </div>
 
-                              <div>
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-bold text-sm text-slate-900 group-hover:text-teal-800 transition-colors">
-                                    {isBusy ? 'Signing in...' : item.title}
-                                  </span>
-                                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-700 group-hover:translate-x-0.5 transition-all shrink-0" />
-                                </div>
-                                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                                  {item.subtitle}
-                                </p>
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-sm text-[#1a1917] group-hover:text-[#194532] transition-colors">
+                                  {isBusy ? 'Signing in...' : item.title}
+                                </span>
+                                <ArrowRight className="w-3.5 h-3.5 text-[#9c9488] group-hover:text-[#194532] group-hover:translate-x-0.5 transition-all shrink-0" />
                               </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                              <p className="text-xs text-[#666057] mt-1 leading-relaxed">
+                                {item.subtitle}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
                     <form onSubmit={handleManualSubmit} className="space-y-4">
-                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                      <div className="p-3.5 rounded-xl bg-[#fbf9f5] border border-[#e6dfd3] text-xs text-[#5c564e] leading-relaxed">
                         Sign in using official credentials issued by the State Commissionerate,
                         District Collectorate, or Panchayat Executive Officer (District Admins, EOs,
                         Sanitary Inspectors, and Sanitation Workers).
@@ -392,35 +454,35 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
 
                       <div className="space-y-3">
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          <label className="block text-xs font-semibold text-[#3f3a33] mb-1.5">
                             Official Email Address
                           </label>
                           <div className="relative">
-                            <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <Mail className="w-4 h-4 text-[#9c9488] absolute left-3.5 top-1/2 -translate-y-1/2" />
                             <input
                               type="email"
                               required
                               value={email}
                               onChange={(e) => setEmail(e.target.value)}
                               placeholder="officer.zone@tn.gov.in"
-                              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+                              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#d9d1c3] text-sm focus:outline-none focus:ring-2 focus:ring-[#194532] focus:border-[#194532]"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          <label className="block text-xs font-semibold text-[#3f3a33] mb-1.5">
                             Password
                           </label>
                           <div className="relative">
-                            <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                            <Lock className="w-4 h-4 text-[#9c9488] absolute left-3.5 top-1/2 -translate-y-1/2" />
                             <input
                               type="password"
                               required
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               placeholder="Enter your password"
-                              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+                              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#d9d1c3] text-sm focus:outline-none focus:ring-2 focus:ring-[#194532] focus:border-[#194532]"
                             />
                           </div>
                         </div>
@@ -430,15 +492,15 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                         <button
                           type="submit"
                           disabled={Boolean(loadingKey)}
-                          className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0b2a24] hover:bg-[#123d35] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-semibold transition"
+                          className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#194532] hover:bg-[#133627] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-semibold transition"
                         >
-                          <KeyRound className="w-4 h-4 text-emerald-300" />
+                          <KeyRound className="w-4 h-4 text-emerald-200" />
                           {loadingKey === 'manual' ? 'Signing In...' : 'Sign In to Console'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setAuthTab('demo')}
-                          className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition"
+                          className="px-4 py-2.5 rounded-xl border border-[#ddd5c7] bg-[#faf7f2] hover:bg-[#f1ece2] text-xs font-semibold text-[#2a2723] transition"
                         >
                           Back to Demo Roles
                         </button>
@@ -447,7 +509,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   )}
                 </div>
 
-                <div className="px-5 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <div className="px-4 sm:px-6 py-3 bg-[#fbf9f5] border-t border-[#efe9de] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#787166]">
                   <span>OpenStreetMap Leaflet (11.1271° N, 78.6569° E)</span>
                   <span>Turf.js Point-in-Polygon • DBSCAN Hotspots • MCLP Bins</span>
                 </div>
@@ -457,11 +519,11 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
         </section>
 
         {/* 4-Tier Administrative Structure Strip */}
-        <section className="bg-[#0b2a24] text-white border-t border-emerald-950">
+        <section className="bg-[#143627] text-white border-t border-[#1e4b37]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-widest text-emerald-300">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-emerald-200">
                   Administrative Hierarchy
                 </div>
                 <h2 className="font-display text-xl sm:text-2xl font-bold mt-1">
@@ -477,10 +539,10 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
               {GOVERNANCE_TIERS.map((g) => (
                 <div
                   key={g.tier}
-                  className="rounded-xl bg-white/[0.06] border border-white/10 p-4 space-y-2"
+                  className="rounded-xl bg-white/[0.07] border border-white/10 p-4 space-y-2"
                 >
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-mono font-bold text-emerald-300">{g.tier}</span>
+                    <span className="font-mono font-bold text-emerald-200">{g.tier}</span>
                     <span className="text-emerald-100/70">{g.scope}</span>
                   </div>
                   <div className="font-bold text-sm text-white">{g.role}</div>
@@ -493,9 +555,9 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
       </main>
 
       {/* Clean Architectural Footer */}
-      <footer className="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span className="font-medium text-slate-700">
+      <footer className="bg-white border-t border-[#e6dfd3] py-4 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-[#666057]">
+          <span className="font-semibold text-[#1a1917]">
             TN CleanSmart — Location-Based Smart Sanitation System
           </span>
           <span>Tamil Nadu Municipal Administration • Dindigul, Madurai, Chennai, Coimbatore &amp; Trichy</span>
