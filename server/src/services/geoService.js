@@ -236,7 +236,9 @@ function matchDindigulTownPanchayat(panchayatHint, addressTokens, lat, lng) {
 
   const matchesTp = (tp, text) => {
     if (!text) return false;
-    const names = [tp.en, ...(tp.aliases || [])].map((n) => normalizeVillageName(n));
+    const names = [tp.en, tp.shortEn, ...(tp.aliases || [])]
+      .filter(Boolean)
+      .map((n) => normalizeVillageName(n));
     return (
       names.some((n) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)) ||
       (tp.ta && text.includes(tp.ta))
@@ -388,9 +390,9 @@ async function detectLocationAndZone(lat, lng) {
 
   if (matchedZone && district === 'Dindigul') {
     if (matchedZone.zoneId === 'dgl-tp-chinnalapatti') {
-      panchayatUnion = 'Athoor Panchayat Union (ஆத்தூர்)';
+      panchayatUnion = 'Athoor Taluk (ஆத்தூர் வட்டம்) • 18 Wards';
     } else if (matchedZone.zoneId === 'dgl-tp-thadikombu') {
-      panchayatUnion = 'Dindigul Panchayat Union (திண்டுக்கல்)';
+      panchayatUnion = 'Dindigul West Taluk (திண்டுக்கல் மேற்கு வட்டம்) • 15 Wards';
     } else {
       panchayatUnion = 'Dindigul Corporation Urban';
     }
@@ -408,7 +410,7 @@ async function detectLocationAndZone(lat, lng) {
       routingMethod = 'nominatim-panchayat-match';
       district = matchedOfficer.district || district;
       if (tpMatch?.tp) {
-        panchayatUnion = `${tpMatch.tp.taluk} Taluk (${tpMatch.tp.name})`;
+        panchayatUnion = `${tpMatch.tp.taluk} Taluk (${tpMatch.tp.talukTa || ''}) • ${tpMatch.tp.wards || 15} Wards`;
       } else if (dglMatch?.block) {
         panchayatUnion = `${dglMatch.block.en} Panchayat Union (${dglMatch.block.ta})`;
       }
@@ -428,7 +430,15 @@ async function detectLocationAndZone(lat, lng) {
         wardRange: matchedOfficer.zoneName,
         hq: tpMatch?.tp?.hq || dglMatch?.block?.hq || { lat: numLat, lng: numLng },
       };
-    } else if (exactVpHint && !(tpMatch && normalizeVillageName(geo.panchayatHint) === normalizeVillageName(tpMatch.tp.en))) {
+    } else if (
+      exactVpHint &&
+      !(
+        tpMatch &&
+        [tpMatch.tp.en, tpMatch.tp.shortEn, ...(tpMatch.tp.aliases || [])]
+          .filter(Boolean)
+          .some((n) => normalizeVillageName(geo.panchayatHint) === normalizeVillageName(n))
+      )
+    ) {
       routingMethod = 'dindigul-panchayat-directory';
       const blk = exactVpHint.block;
       const vp = exactVpHint.panchayat;
@@ -447,7 +457,7 @@ async function detectLocationAndZone(lat, lng) {
     } else if (tpMatch) {
       const tp = tpMatch.tp;
       routingMethod = tpMatch.method;
-      panchayatUnion = `${tp.taluk} Taluk • Town Panchayat`;
+      panchayatUnion = `${tp.taluk} Taluk (${tp.talukTa || ''}) • ${tp.wards || 15} Wards`;
       matchedZone = {
         zoneId: tp.zoneId,
         name: tp.name,

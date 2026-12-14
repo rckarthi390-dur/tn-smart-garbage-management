@@ -195,12 +195,12 @@ export default function WorkerView({ user }) {
       ...(dindigulTownPanchayats.length > 0
         ? [
             {
-              label: `Dindigul ${dindigulTownPanchayats.length} Town Panchayats (பேரூராட்சிகள்)`,
+              label: `Dindigul ${dindigulTownPanchayats.length} Town Panchayats (9 Taluks • பேரூராட்சிகள்)`,
               options: dindigulTownPanchayats.map((tp) => ({
                 zoneId: tp.zoneId,
                 name: tp.name,
-                subLabel: `${tp.taluk} Taluk • Town Panchayat`,
-                searchText: `${tp.en} ${tp.ta} ${tp.taluk}`,
+                subLabel: `${tp.wards || 15} Wards • ${tp.taluk} Taluk (${tp.talukTa || ''})`,
+                searchText: `${tp.en} ${tp.shortEn || ''} ${tp.ta} ${tp.taluk} ${tp.talukTa || ''} ${tp.wards || 15} wards town panchayat`,
               })),
             },
           ]

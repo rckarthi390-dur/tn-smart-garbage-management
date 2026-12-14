@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { TN_DISTRICTS, getZonesFeatureCollection } = require('../data/tnZones');
-const { DINDIGUL_BLOCKS, DINDIGUL_TOWN_PANCHAYATS } = require('../data/dindigulPanchayats');
+const { DINDIGUL_BLOCKS, DINDIGUL_TOWN_PANCHAYATS, DINDIGUL_TALUKS } = require('../data/dindigulPanchayats');
 const { detectLocationAndZone, distanceMeters } = require('../services/geoService');
 
 const router = express.Router();
@@ -24,7 +24,9 @@ router.get('/dindigul-panchayats', (req, res) => {
     district: 'Dindigul',
     totalBlocks: DINDIGUL_BLOCKS.length,
     totalPanchayats,
+    totalTaluks: DINDIGUL_TALUKS.length,
     totalTownPanchayats: DINDIGUL_TOWN_PANCHAYATS.length,
+    taluks: DINDIGUL_TALUKS,
     townPanchayats: DINDIGUL_TOWN_PANCHAYATS,
     blocks: DINDIGUL_BLOCKS,
   });

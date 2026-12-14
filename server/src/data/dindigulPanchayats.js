@@ -592,40 +592,69 @@ function makeTpPolygon(lat, lng, dLat = 0.018, dLng = 0.022) {
   };
 }
 
-// Official 23 Active Town Panchayats (பேரூராட்சிகள்) in Dindigul District
+// Official 9 Taluks & 23 Active Town Panchayats (பேரூராட்சிகள்) in Dindigul District
+const DINDIGUL_TALUKS = [
+  { id: 'nilakottai', en: 'Nilakottai Taluk', ta: 'நிலக்கோட்டை வட்டம்' },
+  { id: 'athoor', en: 'Athoor Taluk', ta: 'ஆத்தூர் வட்டம்' },
+  { id: 'vedasandur', en: 'Vedasandur Taluk', ta: 'வேடசந்தூர் வட்டம்' },
+  { id: 'dindigul-west', en: 'Dindigul West Taluk', ta: 'திண்டுக்கல் மேற்கு வட்டம்' },
+  { id: 'palani', en: 'Palani Taluk', ta: 'பழனி வட்டம்' },
+  { id: 'gujiliamparai', en: 'Gujiliamparai Taluk', ta: 'குஜிலியம்பாறை வட்டம்' },
+  { id: 'natham', en: 'Natham Taluk', ta: 'நத்தம் வட்டம்' },
+  { id: 'oddanchatram', en: 'Oddanchatram Taluk', ta: 'ஒட்டன்சத்திரம் வட்டம்' },
+  { id: 'kodaikanal', en: 'Kodaikanal Taluk', ta: 'கொடைக்கானல் வட்டம்' },
+];
+
 const DINDIGUL_TOWN_PANCHAYATS = [
-  { zoneId: 'dgl-tp-agaram', en: 'Agaram', ta: 'அகரம்', taluk: 'Dindigul', color: '#f97316', hq: { lat: 10.445, lng: 77.938 } },
-  { zoneId: 'dgl-tp-ammainaickanur', en: 'Ammainaickanur', ta: 'அம்மைநாயக்கனூர்', taluk: 'Nilakottai', aliases: ['ammainayakanur'], color: '#ea580c', hq: { lat: 10.167, lng: 77.913 } },
-  { zoneId: 'dgl-tp-ayakudi', en: 'Ayakudi', ta: 'ஆயகுடி', taluk: 'Palani', color: '#0ea5e9', hq: { lat: 10.450, lng: 77.552 } },
-  { zoneId: 'dgl-tp-ayyalur', en: 'Ayyalur', ta: 'அய்யலூர்', taluk: 'Vedasandur', color: '#14b8a6', hq: { lat: 10.485, lng: 78.157 } },
-  { zoneId: 'dgl-tp-ayyampalayam', en: 'Ayyampalayam', ta: 'அய்யம்பாளையம்', taluk: 'Athoor', color: '#8b5cf6', hq: { lat: 10.238, lng: 77.720 } },
-  { zoneId: 'dgl-tp-balasamudram', en: 'Balasamudram', ta: 'பாலசமுத்திரம்', taluk: 'Palani', color: '#10b981', hq: { lat: 10.391, lng: 77.503 } },
-  { zoneId: 'dgl-tp-batlagundu', en: 'Batlagundu', ta: 'வத்தலகுண்டு', taluk: 'Nilakottai', aliases: ['vattalkundu', 'vathalagundu'], color: '#f59e0b', hq: { lat: 10.164, lng: 77.759 } },
-  { zoneId: 'dgl-tp-chinnalapatti', en: 'Chinnalapatti', ta: 'சின்னாளப்பட்டி', taluk: 'Athoor', color: '#f97316', hq: { lat: 10.273, lng: 77.924 } },
-  { zoneId: 'dgl-tp-eriodu', en: 'Eriodu', ta: 'எரியோடு', taluk: 'Vedasandur', aliases: ['eriyodu'], color: '#6366f1', hq: { lat: 10.533, lng: 78.067 } },
-  { zoneId: 'dgl-tp-kannivadi', en: 'Kannivadi', ta: 'கன்னிவாடி', taluk: 'Dindigul West', color: '#0d9488', hq: { lat: 10.379, lng: 77.830 } },
-  { zoneId: 'dgl-tp-keeranur', en: 'Keeranur', ta: 'கீரனூர்', taluk: 'Palani', color: '#7c3aed', hq: { lat: 10.614, lng: 77.502 } },
-  { zoneId: 'dgl-tp-natham', en: 'Natham', ta: 'நத்தம்', taluk: 'Natham', color: '#d97706', hq: { lat: 10.228, lng: 78.232 } },
-  { zoneId: 'dgl-tp-neikkarapatti', en: 'Neikkarapatti', ta: 'நெய்க்காரப்பட்டி', taluk: 'Palani', color: '#ec4899', hq: { lat: 10.465, lng: 77.443 } },
-  { zoneId: 'dgl-tp-nilakottai', en: 'Nilakottai', ta: 'நிலக்கோட்டை', taluk: 'Nilakottai', aliases: ['nilakkottai'], color: '#e11d48', hq: { lat: 10.162, lng: 77.852 } },
-  { zoneId: 'dgl-tp-palayam', en: 'Palayam', ta: 'பாளையம்', taluk: 'Vedasandur', color: '#0284c7', hq: { lat: 10.726, lng: 78.136 } },
-  { zoneId: 'dgl-tp-pannaikadu', en: 'Pannaikadu', ta: 'பண்ணைக்காடு', taluk: 'Kodaikanal', color: '#059669', hq: { lat: 10.279, lng: 77.629 } },
-  { zoneId: 'dgl-tp-pattiveeranpatti', en: 'Pattiveeranpatti', ta: 'பட்டிவீரன்பட்டி', taluk: 'Nilakottai', aliases: ['pattiveeran patti', 'patti veeranpatti'], color: '#ea580c', hq: { lat: 10.211, lng: 77.764 } },
-  { zoneId: 'dgl-tp-sevugampatti', en: 'Sevugampatti', ta: 'சேவுகம்பட்டி', taluk: 'Nilakottai', color: '#2563eb', hq: { lat: 10.191, lng: 77.785 } },
-  { zoneId: 'dgl-tp-sithayankottai', en: 'Sithayankottai', ta: 'சித்தையன்கோட்டை', taluk: 'Athoor', aliases: ['chithayankottai'], color: '#0ea5e9', hq: { lat: 10.269, lng: 77.832 } },
-  { zoneId: 'dgl-tp-sriramapuram', en: 'Sriramapuram', ta: 'ஸ்ரீராமபுரம்', taluk: 'Vedasandur', aliases: ['sri ramapuram'], color: '#14b8a6', hq: { lat: 10.518, lng: 77.970 } },
-  { zoneId: 'dgl-tp-thadikombu', en: 'Thadikombu', ta: 'தாடிக்கொம்பு', taluk: 'Dindigul', color: '#14b8a6', hq: { lat: 10.418, lng: 77.943 } },
-  { zoneId: 'dgl-tp-vadamadurai', en: 'Vadamadurai', ta: 'வடமதுரை', taluk: 'Vedasandur', color: '#0284c7', hq: { lat: 10.462, lng: 78.082 } },
-  { zoneId: 'dgl-tp-vedasandur', en: 'Vedasandur', ta: 'வேடசந்தூர்', taluk: 'Vedasandur', color: '#059669', hq: { lat: 10.532, lng: 77.948 } },
+  // 1. Nilakottai Taluk (நிலக்கோட்டை வட்டம்) — 5 Town Panchayats
+  { zoneId: 'dgl-tp-batlagundu', en: 'Batlagundu / Vathalagundu', shortEn: 'Batlagundu', ta: 'வத்தலக்குண்டு', taluk: 'Nilakottai', talukTa: 'நிலக்கோட்டை வட்டம்', wards: 18, aliases: ['batlagundu', 'vathalagundu', 'vattalkundu'], color: '#f59e0b', hq: { lat: 10.164, lng: 77.759 } },
+  { zoneId: 'dgl-tp-nilakottai', en: 'Nilakottai', shortEn: 'Nilakottai', ta: 'நிலக்கோட்டை', taluk: 'Nilakottai', talukTa: 'நிலக்கோட்டை வட்டம்', wards: 15, aliases: ['nilakkottai'], color: '#e11d48', hq: { lat: 10.162, lng: 77.852 } },
+  { zoneId: 'dgl-tp-ammainaickanur', en: 'Ammainaickanur', shortEn: 'Ammainaickanur', ta: 'அம்மையநாயக்கனூர்', taluk: 'Nilakottai', talukTa: 'நிலக்கோட்டை வட்டம்', wards: 15, aliases: ['ammainayakanur'], color: '#ea580c', hq: { lat: 10.167, lng: 77.913 } },
+  { zoneId: 'dgl-tp-sevugampatti', en: 'Sevugampatti', shortEn: 'Sevugampatti', ta: 'சேவுகம்பட்டி', taluk: 'Nilakottai', talukTa: 'நிலக்கோட்டை வட்டம்', wards: 15, color: '#2563eb', hq: { lat: 10.191, lng: 77.785 } },
+  { zoneId: 'dgl-tp-pattiveeranpatti', en: 'Pattiveeranpatti', shortEn: 'Pattiveeranpatti', ta: 'பட்டிவீரன்பட்டி', taluk: 'Nilakottai', talukTa: 'நிலக்கோட்டை வட்டம்', wards: 15, aliases: ['pattiveeran patti', 'patti veeranpatti'], color: '#ea580c', hq: { lat: 10.211, lng: 77.764 } },
+
+  // 2. Athoor Taluk (ஆத்தூர் வட்டம்) — 4 Town Panchayats
+  { zoneId: 'dgl-tp-chinnalapatti', en: 'Chinnalapatti', shortEn: 'Chinnalapatti', ta: 'சின்னாளபட்டி', taluk: 'Athoor', talukTa: 'ஆத்தூர் வட்டம்', wards: 18, aliases: ['chinnalappatti', 'சின்னாளப்பட்டி'], color: '#f97316', hq: { lat: 10.273, lng: 77.924 } },
+  { zoneId: 'dgl-tp-sithayankottai', en: 'Sithayankottai', shortEn: 'Sithayankottai', ta: 'சித்தையன்கோட்டை', taluk: 'Athoor', talukTa: 'ஆத்தூர் வட்டம்', wards: 15, aliases: ['chithayankottai'], color: '#0ea5e9', hq: { lat: 10.269, lng: 77.832 } },
+  { zoneId: 'dgl-tp-ayyampalayam', en: 'Ayyampalayam', shortEn: 'Ayyampalayam', ta: 'அய்யம்பாளையம்', taluk: 'Athoor', talukTa: 'ஆத்தூர் வட்டம்', wards: 15, color: '#8b5cf6', hq: { lat: 10.238, lng: 77.720 } },
+  { zoneId: 'dgl-tp-kannivadi', en: 'Kannivadi', shortEn: 'Kannivadi', ta: 'கன்னிவாடி', taluk: 'Athoor', talukTa: 'ஆத்தூர் வட்டம்', wards: 15, color: '#0d9488', hq: { lat: 10.379, lng: 77.830 } },
+
+  // 3. Vedasandur Taluk (வேடசந்தூர் வட்டம்) — 4 Town Panchayats
+  { zoneId: 'dgl-tp-vedasandur', en: 'Vedasandur', shortEn: 'Vedasandur', ta: 'வேடசந்தூர்', taluk: 'Vedasandur', talukTa: 'வேடசந்தூர் வட்டம்', wards: 15, color: '#059669', hq: { lat: 10.532, lng: 77.948 } },
+  { zoneId: 'dgl-tp-eriodu', en: 'Eriodu', shortEn: 'Eriodu', ta: 'எரியோடு', taluk: 'Vedasandur', talukTa: 'வேடசந்தூர் வட்டம்', wards: 15, aliases: ['eriyodu'], color: '#6366f1', hq: { lat: 10.533, lng: 78.067 } },
+  { zoneId: 'dgl-tp-vadamadurai', en: 'Vadamadurai', shortEn: 'Vadamadurai', ta: 'வடமதுரை', taluk: 'Vedasandur', talukTa: 'வேடசந்தூர் வட்டம்', wards: 15, color: '#0284c7', hq: { lat: 10.462, lng: 78.082 } },
+  { zoneId: 'dgl-tp-ayyalur', en: 'Ayyalur', shortEn: 'Ayyalur', ta: 'அய்யலூர்', taluk: 'Vedasandur', talukTa: 'வேடசந்தூர் வட்டம்', wards: 15, color: '#14b8a6', hq: { lat: 10.485, lng: 78.157 } },
+
+  // 4. Dindigul West Taluk (திண்டுக்கல் மேற்கு வட்டம்) — 3 Town Panchayats
+  { zoneId: 'dgl-tp-agaram', en: 'Agaram', shortEn: 'Agaram', ta: 'அகரம்', taluk: 'Dindigul West', talukTa: 'திண்டுக்கல் மேற்கு வட்டம்', wards: 15, color: '#f97316', hq: { lat: 10.445, lng: 77.938 } },
+  { zoneId: 'dgl-tp-thadikombu', en: 'Thadicombu', shortEn: 'Thadicombu', ta: 'தாடிக்கொம்பு', taluk: 'Dindigul West', talukTa: 'திண்டுக்கல் மேற்கு வட்டம்', wards: 15, aliases: ['thadikombu'], color: '#14b8a6', hq: { lat: 10.418, lng: 77.943 } },
+  { zoneId: 'dgl-tp-sriramapuram', en: 'Sriramapuram', shortEn: 'Sriramapuram', ta: 'ஸ்ரீராமபுரம்', taluk: 'Dindigul West', talukTa: 'திண்டுக்கல் மேற்கு வட்டம்', wards: 15, aliases: ['sri ramapuram'], color: '#14b8a6', hq: { lat: 10.518, lng: 77.970 } },
+
+  // 5. Palani Taluk (பழனி வட்டம்) — 3 Town Panchayats
+  { zoneId: 'dgl-tp-ayakudi', en: 'Ayakudi', shortEn: 'Ayakudi', ta: 'ஆயக்குடி', taluk: 'Palani', talukTa: 'பழனி வட்டம்', wards: 18, aliases: ['ஆயகுடி'], color: '#0ea5e9', hq: { lat: 10.450, lng: 77.552 } },
+  { zoneId: 'dgl-tp-balasamudram', en: 'Balasamudram', shortEn: 'Balasamudram', ta: 'பாலசமுத்திரம்', taluk: 'Palani', talukTa: 'பழனி வட்டம்', wards: 15, color: '#10b981', hq: { lat: 10.391, lng: 77.503 } },
+  { zoneId: 'dgl-tp-neikkarapatti', en: 'Neikkarapatti', shortEn: 'Neikkarapatti', ta: 'நெய்க்காரப்பட்டி', taluk: 'Palani', talukTa: 'பழனி வட்டம்', wards: 15, color: '#ec4899', hq: { lat: 10.465, lng: 77.443 } },
+
+  // 6. Gujiliamparai Taluk (குஜிலியம்பாறை வட்டம்) — 1 Town Panchayat
+  { zoneId: 'dgl-tp-palayam', en: 'Palayam', shortEn: 'Palayam', ta: 'பாளையம்', taluk: 'Gujiliamparai', talukTa: 'குஜிலியம்பாறை வட்டம்', wards: 15, color: '#0284c7', hq: { lat: 10.726, lng: 78.136 } },
+
+  // 7. Natham Taluk (நத்தம் வட்டம்) — 1 Town Panchayat
+  { zoneId: 'dgl-tp-natham', en: 'Natham', shortEn: 'Natham', ta: 'நத்தம்', taluk: 'Natham', talukTa: 'நத்தம் வட்டம்', wards: 18, color: '#d97706', hq: { lat: 10.228, lng: 78.232 } },
+
+  // 8. Oddanchatram Taluk (ஒட்டன்சத்திரம் வட்டம்) — 1 Town Panchayat
+  { zoneId: 'dgl-tp-keeranur', en: 'Keeranur', shortEn: 'Keeranur', ta: 'கீரனூர்', taluk: 'Oddanchatram', talukTa: 'ஒட்டன்சத்திரம் வட்டம்', wards: 15, color: '#7c3aed', hq: { lat: 10.614, lng: 77.502 } },
+
+  // 9. Kodaikanal Taluk (கொடைக்கானல் வட்டம்) — 1 Town Panchayat
+  { zoneId: 'dgl-tp-pannaikadu', en: 'Pannaikadu', shortEn: 'Pannaikadu', ta: 'பண்ணைக்காடு', taluk: 'Kodaikanal', talukTa: 'கொடைக்கானல் வட்டம்', wards: 15, color: '#059669', hq: { lat: 10.279, lng: 77.629 } },
 ].map((tp) => ({
   ...tp,
   name: `${tp.en} Town Panchayat (${tp.ta})`,
-  shortName: `${tp.en} TP`,
+  shortName: `${tp.shortEn || tp.en} TP`,
   district: 'Dindigul',
   localBodyType: 'Town Panchayat (பேரூராட்சி)',
   officerTitle: 'Executive Officer (EO)',
-  wardRange: `${tp.en} Town Panchayat (${tp.ta}) • ${tp.taluk} Taluk`,
+  wardRange: `Wards 1 - ${tp.wards} (${tp.wards} Wards) • ${tp.taluk} Taluk (${tp.talukTa})`,
   geometry: makeTpPolygon(tp.hq.lat, tp.hq.lng),
 }));
 
-module.exports = { DINDIGUL_BLOCKS, DINDIGUL_TOWN_PANCHAYATS };
+module.exports = { DINDIGUL_BLOCKS, DINDIGUL_TOWN_PANCHAYATS, DINDIGUL_TALUKS };
