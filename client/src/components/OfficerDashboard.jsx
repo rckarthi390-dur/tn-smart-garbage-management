@@ -133,10 +133,6 @@ export default function OfficerDashboard({ user }) {
   const [zoneOfficers, setZoneOfficers] = useState([]);
   const [dindigulBlocks, setDindigulBlocks] = useState([]);
   const [dindigulTownPanchayats, setDindigulTownPanchayats] = useState([]);
-  const [dindigulTaluks, setDindigulTaluks] = useState([]);
-  const [panchayatSearch, setPanchayatSearch] = useState('');
-  const [selectedBlockFilter, setSelectedBlockFilter] = useState('All');
-  const [selectedTalukFilter, setSelectedTalukFilter] = useState('All');
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [liveNotifBanner, setLiveNotifBanner] = useState(null);
@@ -324,7 +320,6 @@ export default function OfficerDashboard({ user }) {
       setZoneWorkers(eoWrkRes.workers || []);
       setDindigulBlocks(dglPanRes.blocks || []);
       setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
-      setDindigulTaluks(dglPanRes.taluks || []);
     } catch (err) {
       console.error(err);
       setTimeout(() => {
@@ -348,10 +343,10 @@ export default function OfficerDashboard({ user }) {
   }, [user.id]);
 
   useEffect(() => {
-    if (isZoneOfficer && activeTab === 'panchayats') {
+    if (activeTab === 'panchayats') {
       setActiveTabState('map');
     }
-  }, [isZoneOfficer, activeTab]);
+  }, [activeTab]);
 
   useEffect(() => {
     const nextZone = user.zoneId || 'dgl-tp-chinnalapatti';
@@ -484,11 +479,6 @@ export default function OfficerDashboard({ user }) {
     }
     return null;
   }, [isZoneOfficer, isDindigulZoneOfficer, isStateAdmin, stateZoneFilter, eoSelectedZoneId, zonesGeoJson, user.district, user.zoneId, selectedDistrict, districts]);
-
-  const isDindigulScope =
-    (isDistrictAdmin && String(user.district || '').toLowerCase() === 'dindigul') ||
-    (isStateAdmin && selectedDistrict === 'Dindigul') ||
-    isDindigulZoneOfficer;
 
   const dindigulVillageOptions = useMemo(() => {
     const items = [];
@@ -1298,19 +1288,6 @@ export default function OfficerDashboard({ user }) {
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0" />
               EO &amp; SI ({zoneOfficers.length})
-            </button>
-          )}
-          {isDindigulScope && !isZoneOfficer && (
-            <button
-              onClick={() => setActiveTab('panchayats')}
-              className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-                activeTab === 'panchayats'
-                  ? 'bg-white text-emerald-800 shadow-sm'
-                  : 'text-slate-600'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5 shrink-0" />
-              Panchayats ({dindigulTownPanchayats.length || 23} TP + {dindigulVillageOptions.length || 308} VP)
             </button>
           )}
           {isZoneOfficer && (
@@ -2840,344 +2817,6 @@ export default function OfficerDashboard({ user }) {
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'panchayats' && isDindigulScope && !isZoneOfficer && (
-        <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    Dindigul District — {dindigulTownPanchayats.length || 23} Town Panchayats (பேரூராட்சிகள்), 14 Blocks &amp; {dindigulVillageOptions.length || 308} Village Panchayats
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Shows all {dindigulTownPanchayats.length || 23} Town Panchayats (EO), 14 Panchayat Unions (Blocks), and {dindigulVillageOptions.length || 308} Village Panchayats with responsible authority.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={panchayatSearch}
-                  onChange={(e) => setPanchayatSearch(e.target.value)}
-                  placeholder="Search Town / Village Panchayat (EN or தமிழ்)..."
-                  className="px-3 py-2 rounded-xl border border-slate-300 text-xs w-full sm:w-64"
-                />
-                <select
-                  value={selectedTalukFilter}
-                  onChange={(e) => setSelectedTalukFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-orange-200 text-xs bg-orange-50/50 text-orange-900 font-semibold w-full sm:w-auto"
-                >
-                  <option value="All">All 9 Taluks (23 TP)</option>
-                  {(dindigulTaluks.length > 0
-                    ? dindigulTaluks
-                    : Array.from(new Set(dindigulTownPanchayats.map((tp) => tp.taluk))).map((t) => ({
-                        en: `${t} Taluk`,
-                        ta: '',
-                        key: t,
-                      }))
-                  ).map((tlk, idx) => {
-                    const key = tlk.en.replace(/\s+Taluk$/i, '');
-                    const count = dindigulTownPanchayats.filter((tp) => tp.taluk === key).length;
-                    return (
-                      <option key={tlk.id || idx} value={key}>
-                        {tlk.en} {tlk.ta ? `(${tlk.ta})` : ''} — {count} TP
-                      </option>
-                    );
-                  })}
-                </select>
-                <select
-                  value={selectedBlockFilter}
-                  onChange={(e) => setSelectedBlockFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white w-full sm:w-auto"
-                >
-                  <option value="All">All Town Panchayats &amp; 14 Blocks</option>
-                  {dindigulBlocks.map((b) => (
-                    <option key={b.blockId} value={b.blockId}>
-                      {b.en} ({b.ta}) — {b.panchayats.length}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {dindigulTownPanchayats.length > 0 && selectedBlockFilter === 'All' && (
-            <div className="bg-white rounded-2xl border border-orange-200 p-4 sm:p-5 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-orange-100 pb-2.5">
-                <div>
-                  <h4 className="font-bold text-sm text-slate-900">
-                    Town Panchayats / பேரூராட்சிகள் ({dindigulTownPanchayats.length} across 9 Taluks) — Executive Officer (EO)
-                  </h4>
-                  <p className="text-[11px] text-slate-500">
-                    Official Dindigul 9 Taluks &amp; 23 Town Panchayats with Ward counts (15 / 18 Wards).
-                  </p>
-                </div>
-                <span className="text-[11px] font-bold text-orange-800 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full self-start">
-                  Total: {dindigulTownPanchayats.reduce((sum, tp) => sum + (tp.wards || 15), 0)} Wards
-                </span>
-              </div>
-
-              {(dindigulTaluks.length > 0
-                ? dindigulTaluks.map((tlk) => ({
-                    key: tlk.en.replace(/\s+Taluk$/i, ''),
-                    en: tlk.en,
-                    ta: tlk.ta,
-                  }))
-                : Array.from(new Set(dindigulTownPanchayats.map((tp) => tp.taluk))).map((t) => ({
-                    key: t,
-                    en: `${t} Taluk`,
-                    ta: '',
-                  }))
-              )
-                .filter((tlk) => selectedTalukFilter === 'All' || tlk.key === selectedTalukFilter)
-                .map((tlk) => {
-                  const q = panchayatSearch.trim().toLowerCase();
-                  const talukTps = dindigulTownPanchayats.filter((tp) => {
-                    if (tp.taluk !== tlk.key) return false;
-                    if (!q) return true;
-                    return (
-                      tp.en.toLowerCase().includes(q) ||
-                      (tp.shortEn || '').toLowerCase().includes(q) ||
-                      tp.ta.includes(panchayatSearch.trim()) ||
-                      (tp.taluk || '').toLowerCase().includes(q) ||
-                      (tp.talukTa || '').includes(panchayatSearch.trim())
-                    );
-                  });
-                  if (talukTps.length === 0) return null;
-
-                  return (
-                    <div key={tlk.key} className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 px-1">
-                        <div className="text-xs font-extrabold text-slate-800">
-                          {tlk.en}{' '}
-                          {tlk.ta && (
-                            <span className="font-semibold text-slate-500">({tlk.ta})</span>
-                          )}
-                        </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                          {talukTps.length} Town {talukTps.length === 1 ? 'Panchayat' : 'Panchayats'}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                        {talukTps.map((tp) => {
-                          const assignedOfficer = zoneOfficers.find(
-                            (zo) =>
-                              zo.zoneId === tp.zoneId ||
-                              (zo.zoneName || '').toLowerCase().includes((tp.shortEn || tp.en).toLowerCase())
-                          );
-                          const tpReportCount = reports.filter(
-                            (r) =>
-                              r.zoneId === tp.zoneId ||
-                              ((r.zoneName || '').toLowerCase().includes((tp.shortEn || tp.en).toLowerCase()) &&
-                                !(r.zoneName || '').toLowerCase().includes('old '))
-                          ).length;
-
-                          return (
-                            <div
-                              key={tp.zoneId}
-                              onClick={() => {
-                                if (isDindigulZoneOfficer) {
-                                  selectEoPanchayat(tp.zoneId, tp.name, 'map');
-                                } else if (isStateAdmin) {
-                                  setStateZoneFilter(tp.zoneId);
-                                  setActiveTab('map');
-                                  setToast(`Showing ${tp.name} — area & reports only`);
-                                }
-                              }}
-                              className={`p-3 rounded-xl border text-xs flex flex-col justify-between gap-1.5 ${
-                                isDindigulZoneOfficer || isStateAdmin
-                                  ? 'cursor-pointer hover:border-orange-400 transition'
-                                  : ''
-                              } ${
-                                eoSelectedZoneId === tp.zoneId ||
-                                (isStateAdmin && stateZoneFilter === tp.zoneId)
-                                  ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-300'
-                                  : tpReportCount > 0
-                                  ? 'bg-red-50/70 border-red-200'
-                                  : assignedOfficer
-                                  ? 'bg-teal-50/60 border-teal-200'
-                                  : 'bg-slate-50 border-slate-200'
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="font-bold text-slate-900 break-words">
-                                  {tp.en} <span className="font-normal text-slate-600">({tp.ta})</span>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <span className="px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-800 font-bold text-[10px]">
-                                    {tp.wards || 15} Wards
-                                  </span>
-                                  {tpReportCount > 0 && (
-                                    <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white font-bold text-[10px]">
-                                      {tpReportCount}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="text-[11px] text-slate-500">
-                                {tp.taluk} Taluk {tp.talukTa ? `(${tp.talukTa})` : ''}
-                              </div>
-                              <div className="text-[11px] font-medium text-teal-800 truncate">
-                                {assignedOfficer
-                                  ? `EO: ${assignedOfficer.name}`
-                                  : `Responsible: ${tp.shortEn || tp.en} Town Panchayat (EO)`}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {dindigulBlocks
-              .filter((b) => selectedBlockFilter === 'All' || b.blockId === selectedBlockFilter)
-              .map((blk) => {
-                const q = panchayatSearch.trim().toLowerCase();
-                const blockMatches =
-                  !q ||
-                  blk.en.toLowerCase().includes(q) ||
-                  blk.ta.includes(panchayatSearch.trim());
-                const matchingVps = blockMatches
-                  ? blk.panchayats
-                  : blk.panchayats.filter(
-                      (vp) =>
-                        vp.en.toLowerCase().includes(q) ||
-                        vp.ta.includes(panchayatSearch.trim())
-                    );
-                if (matchingVps.length === 0) return null;
-
-                const blkSlug = blk.en
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, '-')
-                  .replace(/(^-|-$)/g, '');
-
-                const blockReports = reports.filter(
-                  (r) =>
-                    (r.panchayatUnion || '').toLowerCase().includes(blk.en.toLowerCase()) ||
-                    r.zoneId === blk.blockId
-                );
-
-                return (
-                  <div
-                    key={blk.blockId}
-                    className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 min-w-0"
-                  >
-                    <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
-                      <div className="min-w-0">
-                        <div className="font-bold text-sm text-slate-900 flex items-center gap-2 flex-wrap">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: blk.color }}
-                          />
-                          <span>
-                            {blk.en} Block ({blk.ta})
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          {blk.panchayats.length} Village Panchayats • Active/Total Complaints:{' '}
-                          <span className="font-bold text-slate-800">{blockReports.length}</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isDindigulZoneOfficer && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              selectEoPanchayat(
-                                blk.blockId,
-                                `${blk.en} Panchayat Union (${blk.ta})`,
-                                'map'
-                              )
-                            }
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                              eoSelectedZoneId === blk.blockId
-                                ? 'bg-orange-600 text-white border-orange-600'
-                                : 'bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200'
-                            }`}
-                          >
-                            View {blk.en} Map &amp; Reports
-                          </button>
-                        )}
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold shrink-0">
-                          {matchingVps.length} Panchayats
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-1">
-                      {matchingVps.map((vp) => {
-                        const vpSlug = vp.en
-                          .toLowerCase()
-                          .replace(/[^a-z0-9]+/g, '-')
-                          .replace(/(^-|-$)/g, '');
-                        const vpZoneId = `dgl-vp-${blkSlug}-${vpSlug}`;
-                        const assignedOfficer = zoneOfficers.find(
-                          (zo) =>
-                            zo.zoneId === vpZoneId ||
-                            (zo.zoneName || '').toLowerCase().includes(vp.en.toLowerCase())
-                        );
-                        const vpReportCount = reports.filter(
-                          (r) =>
-                            r.zoneId === vpZoneId ||
-                            (r.zoneName || '').toLowerCase().includes(vp.en.toLowerCase())
-                        ).length;
-
-                        return (
-                          <div
-                            key={vpZoneId}
-                            onClick={() => {
-                              if (isDindigulZoneOfficer) {
-                                selectEoPanchayat(
-                                  vpZoneId,
-                                  `${vp.en} Village Panchayat (${vp.ta})`,
-                                  'queue'
-                                );
-                              }
-                            }}
-                            className={`px-2.5 py-2 rounded-xl border text-xs flex flex-col justify-between gap-1 ${
-                              isDindigulZoneOfficer ? 'cursor-pointer hover:border-orange-400 transition' : ''
-                            } ${
-                              eoSelectedZoneId === vpZoneId
-                                ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-300'
-                                : vpReportCount > 0
-                                ? 'bg-red-50/70 border-red-200'
-                                : assignedOfficer
-                                ? 'bg-teal-50/60 border-teal-200'
-                                : 'bg-slate-50 border-slate-200'
-                            }`}
-                          >
-                            <div className="font-semibold text-slate-900 break-words">
-                              {vp.en}{' '}
-                              <span className="text-slate-500 font-normal">({vp.ta})</span>
-                            </div>
-                            <div className="flex items-center justify-between gap-1 text-[10px]">
-                              <span className="text-teal-800 font-medium truncate">
-                                {assignedOfficer
-                                  ? `EO: ${assignedOfficer.name}`
-                                  : `Responsible: ${vp.en} Panchayat`}
-                              </span>
-                              {vpReportCount > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white font-bold shrink-0">
-                                  {vpReportCount}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
           </div>
         </div>
       )}
