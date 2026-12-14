@@ -4,8 +4,6 @@ import {
   Building2,
   Camera,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Globe,
   KeyRound,
   Lock,
@@ -75,15 +73,6 @@ const PRIMARY_DEMO_ROLES = [
   },
 ];
 
-const EXTRA_DEMO_ROLES = [
-  { demoKey: 'si_dindigul_north', label: 'SI — Dindigul Corp North' },
-  { demoKey: 'eo_thadikombu', label: 'EO — Thadicombu Town Panchayat' },
-  { demoKey: 'si_madurai_central', label: 'SI — Madurai Corp Central' },
-  { demoKey: 'si_chennai_z5', label: 'SI — Chennai Zone 5 (Royapuram)' },
-  { demoKey: 'district_madurai', label: 'District Admin — Madurai' },
-  { demoKey: 'district_chennai', label: 'District Admin — Chennai' },
-];
-
 const PIPELINE_STEPS = [
   {
     step: '01',
@@ -141,7 +130,6 @@ const GOVERNANCE_TIERS = [
 export default function AuthPortal({ onLogin, onGuestCitizen }) {
   const [authTab, setAuthTab] = useState('demo');
   const [loadingKey, setLoadingKey] = useState(null);
-  const [showMoreDemo, setShowMoreDemo] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -420,40 +408,6 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                             </button>
                           );
                         })}
-                      </div>
-
-                      <div className="pt-3 border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => setShowMoreDemo((s) => !s)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-teal-800 transition"
-                        >
-                          {showMoreDemo ? (
-                            <ChevronUp className="w-4 h-4" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4" />
-                          )}
-                          Additional Tamil Nadu Jurisdictions (Madurai, Chennai, Dindigul North, Thadicombu)
-                        </button>
-
-                        {showMoreDemo && (
-                          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {EXTRA_DEMO_ROLES.map((r) => (
-                              <button
-                                key={r.demoKey}
-                                type="button"
-                                disabled={Boolean(loadingKey)}
-                                onClick={() => handleDemoLogin(r.demoKey)}
-                                className="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-slate-50 hover:bg-teal-50 hover:text-teal-900 border border-slate-200 transition text-left"
-                              >
-                                <span className="truncate">
-                                  {loadingKey === r.demoKey ? 'Signing in...' : r.label}
-                                </span>
-                                <ArrowRight className="w-3 h-3 text-slate-400 shrink-0 ml-2" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     </div>
                   ) : (
