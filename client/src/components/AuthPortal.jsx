@@ -252,34 +252,6 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 </button>
               </div>
 
-              {/* Compact Metrics Strip (Desktop) */}
-              <div className="hidden lg:grid grid-cols-3 gap-3 pt-1">
-                <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-3">
-                  <div className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-                    23 TP
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    9 Dindigul Taluks
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-3">
-                  <div className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
-                    308 VP
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    14 Panchayat Unions
-                  </div>
-                </div>
-                <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-3">
-                  <div className="font-display text-lg sm:text-xl font-extrabold text-emerald-700">
-                    15m
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    Duplicate Check
-                  </div>
-                </div>
-              </div>
-
               {/* Live Workflow Diagram Card (Desktop) */}
               <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
