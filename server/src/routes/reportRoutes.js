@@ -211,6 +211,8 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
       description = '',
       reportedByName = 'Public Citizen',
       guestToken = null,
+      manualPanchayat = '',
+      manualZoneId = '',
     } = req.body || {};
 
     const numLat = Number(lat);
@@ -281,7 +283,10 @@ router.post('/', optionalAuth, upload.single('beforePhoto'), async (req, res) =>
       }
     }
 
-    const geo = await detectLocationAndZone(numLat, numLng);
+    const geo = await detectLocationAndZone(numLat, numLng, {
+      manualPanchayat,
+      manualZoneId,
+    });
 
     // Route strictly to the detected Panchayat / Zone EO or SI + that District's District Admin
     const zoneOfficers = db

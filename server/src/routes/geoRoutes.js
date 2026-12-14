@@ -33,13 +33,16 @@ router.get('/dindigul-panchayats', (req, res) => {
 });
 
 router.post('/detect', async (req, res) => {
-  const { lat, lng } = req.body || {};
+  const { lat, lng, manualPanchayat = '', manualZoneId = '' } = req.body || {};
   if (lat === undefined || lng === undefined || Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))) {
     return res.status(400).json({ error: 'Valid numeric lat and lng are required' });
   }
 
   try {
-    const detected = await detectLocationAndZone(Number(lat), Number(lng));
+    const detected = await detectLocationAndZone(Number(lat), Number(lng), {
+      manualPanchayat,
+      manualZoneId,
+    });
 
     const activeReports = db
       .prepare(

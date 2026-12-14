@@ -361,10 +361,205 @@ function matchDindigulBlockAndPanchayat(addressTokens, lat, lng) {
   return { block: nearestBlock, panchayat: null, matchType: 'block-nearest' };
 }
 
+function resolveManualPanchayatOverride(manualPanchayat = '', manualZoneId = '', currentDistrict = 'Dindigul', numLat, numLng) {
+  const rawText = String(manualPanchayat || '').trim();
+  const rawZoneId = String(manualZoneId || '').trim();
+  if (!rawText && !rawZoneId) return null;
+
+  // 1. Exact Zone ID match (from Citizen autocomplete selection)
+  if (rawZoneId) {
+    const tnZone = TN_ZONES.find((z) => z.zoneId === rawZoneId);
+    if (tnZone) {
+      let union = tnZone.wardRange;
+      if (tnZone.zoneId === 'dgl-tp-chinnalapatti') union = 'Athoor Taluk (ஆத்தூர் வட்டம்) • 18 Wards';
+      else if (tnZone.zoneId === 'dgl-tp-thadikombu') union = 'Dindigul West Taluk (திண்டுக்கல் மேற்கு வட்டம்) • 15 Wards';
+      return {
+        district: tnZone.district,
+        zoneId: tnZone.zoneId,
+        zoneName: tnZone.name,
+        shortName: tnZone.shortName,
+        panchayatUnion: union,
+        localBodyType: tnZone.localBodyType,
+        officerTitle: tnZone.officerTitle,
+        wardRange: tnZone.wardRange,
+        hq: tnZone.hq,
+        routingMethod: 'citizen-manual-selection',
+      };
+    }
+
+    const tpById = DINDIGUL_TOWN_PANCHAYATS.find((t) => t.zoneId === rawZoneId);
+    if (tpById) {
+      return {
+        district: 'Dindigul',
+        zoneId: tpById.zoneId,
+        zoneName: tpById.name,
+        shortName: tpById.shortName,
+        panchayatUnion: `${tpById.taluk} Taluk (${tpById.talukTa || ''}) • ${tpById.wards || 15} Wards`,
+        localBodyType: tpById.localBodyType,
+        officerTitle: tpById.officerTitle,
+        wardRange: tpById.wardRange,
+        hq: tpById.hq,
+        routingMethod: 'citizen-manual-selection',
+      };
+    }
+
+    const blkById = DINDIGUL_BLOCKS.find((b) => b.blockId === rawZoneId);
+    if (blkById) {
+      return {
+        district: 'Dindigul',
+        zoneId: blkById.blockId,
+        zoneName: `${blkById.en} Panchayat Union (${blkById.ta})`,
+        shortName: `${blkById.en} Block`,
+        panchayatUnion: `${blkById.en} Panchayat Union (${blkById.ta})`,
+        localBodyType: 'Panchayat Union (ஊராட்சி ஒன்றியம்)',
+        officerTitle: 'Block Development Officer / EO',
+        wardRange: `${blkById.en} Block (${blkById.panchayats.length} Village Panchayats)`,
+        hq: blkById.hq,
+        routingMethod: 'citizen-manual-selection',
+      };
+    }
+
+    if (rawZoneId.startsWith('dgl-vp-')) {
+      for (const blk of DINDIGUL_BLOCKS) {
+        const blkSlug = slugifyZone(blk.en);
+        if (rawZoneId.startsWith(`dgl-vp-${blkSlug}-`)) {
+          const vp = blk.panchayats.find((p) => `dgl-vp-${blkSlug}-${slugifyZone(p.en)}` === rawZoneId);
+          if (vp) {
+            return {
+              district: 'Dindigul',
+              zoneId: rawZoneId,
+              zoneName: `${vp.en} Village Panchayat (${vp.ta})`,
+              shortName: `${vp.en} VP`,
+              panchayatUnion: `${blk.en} Panchayat Union (${blk.ta})`,
+              villagePanchayat: `${vp.en} (${vp.ta})`,
+              localBodyType: 'Village Panchayat (கிராம ஊராட்சி)',
+              officerTitle: 'Executive Officer / Panchayat Secretary',
+              wardRange: `${blk.en} Block (${blk.ta}) • ${vp.en}`,
+              hq: blk.hq,
+              routingMethod: 'citizen-manual-selection',
+            };
+          }
+        }
+      }
+    }
+  }
+
+  // 2. Free-text matching by Citizen typed Panchayat name (EN or தமிழ்)
+  const norm = normalizeVillageName(rawText);
+  if (norm || rawText) {
+    // Check registered officers first
+    const matchedOff = matchRegisteredZoneOfficer(currentDistrict, [rawText]);
+    if (matchedOff) {
+      return {
+        district: matchedOff.district || currentDistrict,
+        zoneId: matchedOff.zoneId,
+        zoneName: matchedOff.zoneName,
+        shortName: matchedOff.zoneName,
+        panchayatUnion: matchedOff.zoneName,
+        localBodyType: (matchedOff.officerSubRole || '').includes('EO')
+          ? 'Town / Village Panchayat'
+          : 'Municipal Zone',
+        officerTitle: matchedOff.officerSubRole || 'Executive Officer (EO)',
+        wardRange: matchedOff.zoneName,
+        hq: { lat: numLat, lng: numLng },
+        routingMethod: 'citizen-manual-panchayat',
+      };
+    }
+
+    // Check Dindigul 23 Town Panchayats
+    const tpHit = DINDIGUL_TOWN_PANCHAYATS.find((tp) => {
+      const candidates = [tp.en, tp.shortEn, ...(tp.aliases || [])].filter(Boolean).map(normalizeVillageName);
+      return (
+        (norm && candidates.some((c) => c === norm || c.includes(norm) || norm.includes(c))) ||
+        (tp.ta && rawText.includes(tp.ta))
+      );
+    });
+    if (tpHit) {
+      return {
+        district: 'Dindigul',
+        zoneId: tpHit.zoneId,
+        zoneName: tpHit.name,
+        shortName: tpHit.shortName,
+        panchayatUnion: `${tpHit.taluk} Taluk (${tpHit.talukTa || ''}) • ${tpHit.wards || 15} Wards`,
+        localBodyType: tpHit.localBodyType,
+        officerTitle: tpHit.officerTitle,
+        wardRange: tpHit.wardRange,
+        hq: tpHit.hq,
+        routingMethod: 'citizen-manual-panchayat',
+      };
+    }
+
+    // Check Dindigul 308 Village Panchayats
+    for (const blk of DINDIGUL_BLOCKS) {
+      for (const vp of blk.panchayats) {
+        const vpNorm = normalizeVillageName(vp.en);
+        if ((norm && (vpNorm === norm || vpNorm.includes(norm) || (norm.length >= 4 && norm.includes(vpNorm)))) || (vp.ta && rawText.includes(vp.ta))) {
+          return {
+            district: 'Dindigul',
+            zoneId: `dgl-vp-${slugifyZone(blk.en)}-${slugifyZone(vp.en)}`,
+            zoneName: `${vp.en} Village Panchayat (${vp.ta})`,
+            shortName: `${vp.en} VP`,
+            panchayatUnion: `${blk.en} Panchayat Union (${blk.ta})`,
+            villagePanchayat: `${vp.en} (${vp.ta})`,
+            localBodyType: 'Village Panchayat (கிராம ஊராட்சி)',
+            officerTitle: 'Executive Officer / Panchayat Secretary',
+            wardRange: `${blk.en} Block (${blk.ta}) • ${vp.en}`,
+            hq: blk.hq,
+            routingMethod: 'citizen-manual-panchayat',
+          };
+        }
+      }
+    }
+
+    // Check TN Zones across other districts
+    const tnHit = TN_ZONES.find(
+      (z) =>
+        (norm && normalizeVillageName(z.name).includes(norm)) ||
+        (norm && normalizeVillageName(z.shortName).includes(norm))
+    );
+    if (tnHit) {
+      return {
+        district: tnHit.district,
+        zoneId: tnHit.zoneId,
+        zoneName: tnHit.name,
+        shortName: tnHit.shortName,
+        panchayatUnion: tnHit.wardRange,
+        localBodyType: tnHit.localBodyType,
+        officerTitle: tnHit.officerTitle,
+        wardRange: tnHit.wardRange,
+        hq: tnHit.hq,
+        routingMethod: 'citizen-manual-panchayat',
+      };
+    }
+
+    // Custom Citizen-entered Panchayat name (preserve user text even if not in predefined list)
+    const cleanLabel = toTitleCase(rawText);
+    const hasSuffix = /panchayat|panchayath|panchayathu|ward|zone|municipality|corporation|ஊராட்சி|பேரூராட்சி/i.test(rawText);
+    const zoneName = hasSuffix ? cleanLabel : `${cleanLabel} Panchayat`;
+    const distPrefix = slugifyZone(currentDistrict || 'tn').slice(0, 3) || 'tn';
+    const customSlug = slugifyZone(rawText) || `custom-${Date.now()}`;
+    return {
+      district: currentDistrict || 'Tamil Nadu',
+      zoneId: `${distPrefix}-manual-${customSlug}`,
+      zoneName,
+      shortName: cleanLabel,
+      panchayatUnion: `${cleanLabel} (Citizen Specified)`,
+      localBodyType: 'Panchayat / Local Body (Citizen Specified)',
+      officerTitle: 'Executive Officer (EO)',
+      wardRange: zoneName,
+      hq: { lat: numLat, lng: numLng },
+      routingMethod: 'citizen-manual-panchayat',
+    };
+  }
+
+  return null;
+}
+
 /**
  * Detect District & Panchayat/Zone via Turf.js Point-in-Polygon + Nominatim Reverse Geocoding
+ * with optional Citizen manual Panchayat override.
  */
-async function detectLocationAndZone(lat, lng) {
+async function detectLocationAndZone(lat, lng, options = {}) {
   const numLat = Number(lat);
   const numLng = Number(lng);
   const point = turf.point([numLng, numLat]);
@@ -534,6 +729,30 @@ async function detectLocationAndZone(lat, lng) {
         }
       }
     }
+  }
+
+  const manualOverride = resolveManualPanchayatOverride(
+    options?.manualPanchayat,
+    options?.manualZoneId,
+    district,
+    numLat,
+    numLng
+  );
+  if (manualOverride) {
+    district = manualOverride.district || district;
+    panchayatUnion = manualOverride.panchayatUnion || panchayatUnion;
+    villagePanchayat = manualOverride.villagePanchayat || villagePanchayat;
+    routingMethod = manualOverride.routingMethod;
+    matchedZone = {
+      zoneId: manualOverride.zoneId,
+      name: manualOverride.zoneName,
+      shortName: manualOverride.shortName,
+      district,
+      localBodyType: manualOverride.localBodyType,
+      officerTitle: manualOverride.officerTitle,
+      wardRange: manualOverride.wardRange,
+      hq: manualOverride.hq || { lat: numLat, lng: numLng },
+    };
   }
 
   const distanceToZoneHqMeters = Math.round(

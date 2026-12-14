@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   MapPin,
@@ -9,6 +9,8 @@ import {
   Video,
   ShieldAlert,
   Sparkles,
+  Edit3,
+  RotateCcw,
 } from 'lucide-react';
 import { apiFetch, getGuestToken } from '../api';
 
@@ -21,16 +23,6 @@ const CATEGORIES = [
 
 const DEFAULT_TN_FALLBACK = { lat: 10.3638, lng: 77.9702, label: 'Dindigul Corp Central (Auto Fallback)' };
 
-const VIVA_GPS_PRESETS = [
-  { label: 'Dindigul Bus Stand (Central SI)', lat: 10.3638, lng: 77.9702 },
-  { label: '15m Duplicate Test (Near TN-DGL-001)', lat: 10.36525, lng: 77.97184 },
-  { label: 'Nagal Nagar (Dindigul North SI)', lat: 10.3845, lng: 77.9742 },
-  { label: 'Chinnalapatti Bazaar (EO)', lat: 10.2742, lng: 77.9261 },
-  { label: 'Thadikombu Shandy (EO)', lat: 10.4192, lng: 77.9445 },
-  { label: 'Madurai Periyar (Madurai SI)', lat: 9.9195, lng: 78.1152 },
-  { label: 'Chennai Royapuram (Zone 5 SI)', lat: 13.1021, lng: 80.2875 },
-];
-
 export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
@@ -40,6 +32,12 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
   const [gpsError, setGpsError] = useState('');
   const [geoInfo, setGeoInfo] = useState(null);
   const [detectingZone, setDetectingZone] = useState(false);
+
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualInput, setManualInput] = useState('');
+  const [appliedManualPanchayat, setAppliedManualPanchayat] = useState('');
+  const [appliedManualZoneId, setAppliedManualZoneId] = useState('');
+  const [panchayatChoices, setPanchayatChoices] = useState([]);
 
   const [category, setCategory] = useState('Overflowing Bin');
   const [description, setDescription] = useState('');
@@ -56,10 +54,70 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
     if (!isOpen) {
       stopWebcam();
     } else {
-      // Immediately start locking device GPS when Report modal opens so user doesn't have to click demo presets
       captureLiveGps();
+      if (panchayatChoices.length === 0) {
+        Promise.all([
+          apiFetch('/api/geo/dindigul-panchayats').catch(() => ({ townPanchayats: [], blocks: [] })),
+          apiFetch('/api/geo/zones').catch(() => ({ features: [] })),
+        ]).then(([dglRes, zonesRes]) => {
+          const items = [];
+          const seen = new Set();
+          for (const tp of dglRes.townPanchayats || []) {
+            if (!seen.has(tp.zoneId)) {
+              seen.add(tp.zoneId);
+              items.push({
+                zoneId: tp.zoneId,
+                label: tp.name,
+                subLabel: `${tp.wards || 15} Wards • ${tp.taluk} Taluk (${tp.talukTa || ''})`,
+                searchText: `${tp.en} ${tp.shortEn || ''} ${tp.ta} ${tp.taluk} ${tp.talukTa || ''} ${(tp.aliases || []).join(' ')}`,
+              });
+            }
+          }
+          for (const f of zonesRes.features || []) {
+            const p = f.properties;
+            if (p && !seen.has(p.zoneId)) {
+              seen.add(p.zoneId);
+              items.push({
+                zoneId: p.zoneId,
+                label: p.name,
+                subLabel: `${p.district} District • ${p.localBodyType}`,
+                searchText: `${p.name} ${p.district} ${p.localBodyType} ${p.wardRange || ''}`,
+              });
+            }
+          }
+          for (const blk of dglRes.blocks || []) {
+            const blkSlug = blk.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+            for (const vp of blk.panchayats || []) {
+              const vpSlug = vp.en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+              const zId = `dgl-vp-${blkSlug}-${vpSlug}`;
+              if (!seen.has(zId)) {
+                seen.add(zId);
+                items.push({
+                  zoneId: zId,
+                  label: `${vp.en} Village Panchayat (${vp.ta})`,
+                  subLabel: `${blk.en} Block (${blk.ta})`,
+                  searchText: `${vp.en} ${vp.ta} ${blk.en} ${blk.ta} village panchayat`,
+                });
+              }
+            }
+          }
+          setPanchayatChoices(items);
+        });
+      }
     }
   }, [isOpen]);
+
+  const filteredManualChoices = useMemo(() => {
+    const q = manualInput.trim().toLowerCase();
+    if (!q) return panchayatChoices.slice(0, 6);
+    return panchayatChoices
+      .filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.searchText.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [manualInput, panchayatChoices]);
 
   function stopWebcam() {
     if (streamRef.current) {
@@ -104,7 +162,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
         setPhotoPreview(URL.createObjectURL(file));
         setCaptureSource('Live Camera Snap');
         stopWebcam();
-        if (!coords || coords.mode !== 'viva-demo-gps') captureLiveGps();
+        if (!coords) captureLiveGps();
       },
       'image/jpeg',
       0.88
@@ -122,7 +180,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
 
     setPhotoFile(file);
     setPhotoPreview(URL.createObjectURL(file));
-    if (!coords || coords.mode !== 'viva-demo-gps') captureLiveGps();
+    if (!coords) captureLiveGps();
   }
 
   function captureLiveGps() {
@@ -134,7 +192,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
         mode: 'auto-fallback',
       });
       setGpsStatus('locked');
-      setGpsError('Browser GPS unavailable — automatically using Dindigul GPS so you can submit directly.');
+      setGpsError('Browser GPS unavailable — automatically using fallback coordinates. You can type your Panchayat below.');
       runZoneDetection(DEFAULT_TN_FALLBACK.lat, DEFAULT_TN_FALLBACK.lng);
       return;
     }
@@ -149,7 +207,6 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
         runZoneDetection(lat, lng);
       },
       () => {
-        // Automatically fallback to Dindigul Tamil Nadu GPS so Submit works immediately without clicking demo buttons
         setCoords({
           lat: DEFAULT_TN_FALLBACK.lat,
           lng: DEFAULT_TN_FALLBACK.lng,
@@ -157,33 +214,51 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
           mode: 'auto-fallback',
         });
         setGpsStatus('locked');
-        setGpsError('Device GPS blocked/unavailable indoors — auto-locked default Tamil Nadu GPS so you can submit directly.');
+        setGpsError('Device GPS blocked/unavailable — please type your Panchayat below if auto-detect is not your area.');
         runZoneDetection(DEFAULT_TN_FALLBACK.lat, DEFAULT_TN_FALLBACK.lng);
       },
       { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
     );
   }
 
-  function applyVivaPreset(preset) {
-    setError('');
-    setGpsError('');
-    setCoords({ lat: preset.lat, lng: preset.lng, accuracy: 5, mode: 'viva-demo-gps' });
-    setGpsStatus('locked');
-    runZoneDetection(preset.lat, preset.lng);
-  }
-
-  async function runZoneDetection(lat, lng) {
+  async function runZoneDetection(lat, lng, manualPanchayatText = appliedManualPanchayat, manualZone = appliedManualZoneId) {
     setDetectingZone(true);
     try {
       const info = await apiFetch('/api/geo/detect', {
         method: 'POST',
-        body: JSON.stringify({ lat, lng }),
+        body: JSON.stringify({
+          lat,
+          lng,
+          manualPanchayat: manualPanchayatText || '',
+          manualZoneId: manualZone || '',
+        }),
       });
       setGeoInfo(info);
     } catch (err) {
       setError(err.message);
     } finally {
       setDetectingZone(false);
+    }
+  }
+
+  function applyManualPanchayat(text, zoneId = '') {
+    const cleanText = String(text || '').trim();
+    if (!cleanText && !zoneId) return;
+    setAppliedManualPanchayat(cleanText);
+    setAppliedManualZoneId(zoneId);
+    setManualInput(cleanText);
+    if (coords) {
+      runZoneDetection(coords.lat, coords.lng, cleanText, zoneId);
+    }
+  }
+
+  function clearManualPanchayat() {
+    setAppliedManualPanchayat('');
+    setAppliedManualZoneId('');
+    setManualInput('');
+    setManualOpen(false);
+    if (coords) {
+      runZoneDetection(coords.lat, coords.lng, '', '');
     }
   }
 
@@ -198,6 +273,10 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
       return;
     }
 
+    const effectiveManualPanchayat =
+      appliedManualPanchayat || (manualOpen ? manualInput.trim() : '');
+    const effectiveManualZoneId = appliedManualZoneId || '';
+
     setSubmitting(true);
     setError('');
     try {
@@ -209,6 +288,12 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
       formData.append('description', description);
       formData.append('reportedByName', reporterName || user?.name || 'Public Citizen');
       formData.append('guestToken', getGuestToken());
+      if (effectiveManualPanchayat) {
+        formData.append('manualPanchayat', effectiveManualPanchayat);
+      }
+      if (effectiveManualZoneId) {
+        formData.append('manualZoneId', effectiveManualZoneId);
+      }
 
       const res = await apiFetch('/api/reports', {
         method: 'POST',
@@ -233,6 +318,10 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
     setError('');
     setDescription('');
     setGpsStatus('idle');
+    setManualOpen(false);
+    setManualInput('');
+    setAppliedManualPanchayat('');
+    setAppliedManualZoneId('');
     stopWebcam();
     onClose();
   }
@@ -436,11 +525,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                     {coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E
                   </span>
                   <span className="text-[11px] px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-sans font-semibold">
-                    {coords.mode === 'device-gps'
-                      ? 'Live Device GPS'
-                      : coords.mode === 'auto-fallback'
-                      ? 'Auto GPS Ready'
-                      : 'Viva Demo Pin'}
+                    {coords.mode === 'device-gps' ? 'Live Device GPS' : 'Auto GPS Ready'}
                   </span>
                 </div>
               )}
@@ -458,7 +543,8 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                     <div className="font-bold text-emerald-900 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
                       <span>
-                        Auto-Detected: {geoInfo.district} District • {geoInfo.zoneName}
+                        {appliedManualPanchayat ? 'Citizen Selected Panchayat:' : 'Auto-Detected:'}{' '}
+                        {geoInfo.district} District • {geoInfo.zoneName}
                       </span>
                     </div>
                     {geoInfo.panchayatUnion && (
@@ -494,22 +580,78 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
                 </div>
               )}
 
-              <div className="pt-1">
-                <div className="text-[11px] font-semibold text-slate-500 mb-1.5">
-                  Viva Demo GPS Presets (Test Tamil Nadu Geo-Fencing Indoors):
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {VIVA_GPS_PRESETS.map((p) => (
+              <div className="pt-1 border-t border-slate-200/80 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setManualOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:text-teal-900"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {manualOpen || appliedManualPanchayat
+                        ? 'Enter / Change Panchayat Manually'
+                        : "Wrong Panchayat or Auto-Detect Failed? Type Your Panchayat"}
+                    </span>
+                  </button>
+                  {appliedManualPanchayat && (
                     <button
-                      key={p.label}
                       type="button"
-                      onClick={() => applyVivaPreset(p)}
-                      className="px-2 py-1 rounded-md text-[11px] font-medium bg-white hover:bg-teal-50 border border-slate-200 text-slate-700 hover:border-teal-300 transition"
+                      onClick={clearManualPanchayat}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline"
                     >
-                      {p.label}
+                      <RotateCcw className="w-3 h-3" />
+                      Use Auto-Detect
                     </button>
-                  ))}
+                  )}
                 </div>
+
+                {(manualOpen || appliedManualPanchayat) && (
+                  <div className="bg-white rounded-xl border border-teal-200 p-3 space-y-2">
+                    <label className="block text-[11px] font-bold text-slate-700">
+                      Which Panchayat / Town Panchayat is this place under? (Type EN or தமிழ்)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={manualInput}
+                        onChange={(e) => {
+                          setManualInput(e.target.value);
+                          if (appliedManualZoneId) setAppliedManualZoneId('');
+                          if (appliedManualPanchayat) setAppliedManualPanchayat('');
+                        }}
+                        placeholder="e.g., Batlagundu, Chinnalapatti, அல்லது பட்டிவீரன்பட்டி..."
+                        className="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyManualPanchayat(manualInput, '')}
+                        disabled={!manualInput.trim()}
+                        className="px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold shrink-0"
+                      >
+                        Apply Panchayat
+                      </button>
+                    </div>
+
+                    {filteredManualChoices.length > 0 && (
+                      <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50/70">
+                        {filteredManualChoices.map((choice) => (
+                          <button
+                            key={choice.zoneId}
+                            type="button"
+                            onClick={() => applyManualPanchayat(choice.label, choice.zoneId)}
+                            className={`w-full text-left px-3 py-2 text-xs hover:bg-teal-50 transition ${
+                              appliedManualZoneId === choice.zoneId ? 'bg-teal-100/80 font-bold text-teal-950' : 'text-slate-800'
+                            }`}
+                          >
+                            <div className="font-semibold truncate">{choice.label}</div>
+                            <div className="text-[10px] text-slate-500 truncate">{choice.subLabel}</div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
