@@ -533,22 +533,11 @@ export default function WorkerView({ user }) {
                 {filteredReports.length} {statusFilter === 'All' ? 'report(s)' : `${statusFilter} report(s)`}
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowZones((s) => !s)}
-              className={`px-3 py-1 rounded-xl font-semibold border transition ${
-                showZones
-                  ? 'bg-sky-50 border-sky-300 text-sky-800'
-                  : 'bg-white border-slate-200 text-slate-600'
-              }`}
-            >
-              GeoJSON Boundary: {showZones ? 'On' : 'Off'}
-            </button>
           </div>
           <TamilNaduMap
             reports={filteredReports}
             zonesGeoJson={zonesGeoJson}
-            showZones={showZones}
+            showZones={false}
             center={mapCenter}
             lockedBounds={lockedZoneBounds}
             lockedMinZoom={11}

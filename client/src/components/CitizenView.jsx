@@ -521,6 +521,7 @@ export default function CitizenView({ user }) {
         <TamilNaduMap
           reports={publicReports}
           zonesGeoJson={zonesGeoJson}
+          showZones={false}
           center={mapCenter}
           selectedDistrict={selectedDistrict}
           onSelectReport={(r) => openTicketInspect(r)}

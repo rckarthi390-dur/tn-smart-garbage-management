@@ -1325,17 +1325,6 @@ export default function OfficerDashboard({ user }) {
         {activeTab === 'map' && (
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
-              onClick={() => setShowZones((s) => !s)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                showZones
-                  ? 'bg-sky-50 border-sky-300 text-sky-800'
-                  : 'bg-white border-slate-200 text-slate-600'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              GeoJSON Zones
-            </button>
-            <button
               onClick={() => setShowHotspots((s) => !s)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
                 showHotspots
@@ -1367,7 +1356,7 @@ export default function OfficerDashboard({ user }) {
           zonesGeoJson={zonesGeoJson}
           hotspots={analytics?.hotspots || []}
           binPlacements={analytics?.binPlacements || []}
-          showZones={showZones}
+          showZones={false}
           showHotspots={showHotspots}
           showBins={showBins}
           center={mapCenter}

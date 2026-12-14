@@ -60,7 +60,7 @@ export default function TamilNaduMap({
   binPlacements = [],
   showHotspots = false,
   showBins = false,
-  showZones = true,
+  showZones = false,
   center = { lat: 11.1271, lng: 78.6569, zoom: 7 },
   selectedDistrict = 'All',
   lockedBounds = null,
@@ -132,31 +132,6 @@ export default function TamilNaduMap({
     if (!map || !zoneLayerGroup) return;
 
     zoneLayerGroup.clearLayers();
-    if (!showZones || !zonesGeoJson || !zonesGeoJson.features?.length) return;
-
-    const geoLayer = L.geoJSON(zonesGeoJson, {
-      style: (feature) => ({
-        color: feature.properties.color || '#0ea5e9',
-        weight: feature.properties.isBlock ? 1.5 : 2.5,
-        opacity: feature.properties.isBlock ? 0.7 : 0.9,
-        fillColor: feature.properties.color || '#0ea5e9',
-        fillOpacity: feature.properties.isBlock ? 0.09 : 0.16,
-        dashArray: feature.properties.isBlock ? '4, 4' : '6, 3',
-      }),
-      onEachFeature: (feature, layer) => {
-        const p = feature.properties;
-        layer.bindTooltip(
-          `<div style="font-size:12px;max-width:240px;white-space:normal;">
-            <strong>${p.name}</strong><br/>
-            <span style="color:#475569;">${p.localBodyType} • ${p.officerTitle}</span><br/>
-            <span style="color:#64748b;font-size:11px;">${p.wardRange}</span>
-          </div>`,
-          { sticky: true }
-        );
-      },
-    });
-
-    geoLayer.addTo(zoneLayerGroup);
   }, [zonesGeoJson, showZones]);
 
   useEffect(() => {
