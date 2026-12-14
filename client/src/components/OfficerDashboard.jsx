@@ -348,6 +348,12 @@ export default function OfficerDashboard({ user }) {
   }, [user.id]);
 
   useEffect(() => {
+    if (isZoneOfficer && activeTab === 'panchayats') {
+      setActiveTabState('map');
+    }
+  }, [isZoneOfficer, activeTab]);
+
+  useEffect(() => {
     const nextZone = user.zoneId || 'dgl-tp-chinnalapatti';
     setEoSelectedZoneId(nextZone);
     setNewWorkerForm((p) => ({ ...p, zoneId: nextZone }));
@@ -1294,7 +1300,7 @@ export default function OfficerDashboard({ user }) {
               EO &amp; SI ({zoneOfficers.length})
             </button>
           )}
-          {isDindigulScope && (
+          {isDindigulScope && !isZoneOfficer && (
             <button
               onClick={() => setActiveTab('panchayats')}
               className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
@@ -2838,7 +2844,7 @@ export default function OfficerDashboard({ user }) {
         </div>
       )}
 
-      {activeTab === 'panchayats' && isDindigulScope && (
+      {activeTab === 'panchayats' && isDindigulScope && !isZoneOfficer && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
