@@ -36,3 +36,37 @@ body {
   animation: pulseRing 2s infinite;
 }
 
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+@keyframes portalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.portal-enter {
+  animation: portalEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes routePulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scaleX(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.route-pulse {
+  animation: routePulse 2.8s ease-in-out infinite;
+}
+
