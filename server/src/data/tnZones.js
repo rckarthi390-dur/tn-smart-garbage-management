@@ -38,6 +38,41 @@ const TN_DISTRICTS = [
     zoom: 12,
     bbox: { minLat: 10.55, maxLat: 11.15, minLng: 78.42, maxLng: 79.02 },
   },
+  {
+    id: 'Salem',
+    name: 'Salem',
+    center: { lat: 11.6643, lng: 78.1460 },
+    zoom: 11,
+    bbox: { minLat: 11.35, maxLat: 11.98, minLng: 77.82, maxLng: 78.52 },
+  },
+  {
+    id: 'Erode',
+    name: 'Erode',
+    center: { lat: 11.3422, lng: 77.7275 },
+    zoom: 11,
+    bbox: { minLat: 11.08, maxLat: 11.68, minLng: 77.38, maxLng: 77.96 },
+  },
+  {
+    id: 'Tirunelveli',
+    name: 'Tirunelveli',
+    center: { lat: 8.7274, lng: 77.6838 },
+    zoom: 11,
+    bbox: { minLat: 8.42, maxLat: 9.02, minLng: 77.38, maxLng: 77.98 },
+  },
+  {
+    id: 'Vellore',
+    name: 'Vellore',
+    center: { lat: 12.9215, lng: 79.1316 },
+    zoom: 11,
+    bbox: { minLat: 12.68, maxLat: 13.12, minLng: 78.82, maxLng: 79.42 },
+  },
+  {
+    id: 'Thanjavur',
+    name: 'Thanjavur',
+    center: { lat: 10.7849, lng: 79.1404 },
+    zoom: 11,
+    bbox: { minLat: 10.48, maxLat: 11.05, minLng: 78.85, maxLng: 79.45 },
+  },
 ];
 
 // Detailed GeoJSON FeatureCollection for Dindigul & Major TN Districts

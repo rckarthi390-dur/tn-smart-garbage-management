@@ -281,7 +281,15 @@ export default function OfficerDashboard({ user }) {
           `/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}${mapZoneQuery}`
         ),
         apiFetch(`/api/reports?x=1${distQuery}${statusQuery}${eoZoneQuery}`),
-        apiFetch(`/api/reports/workers${isDindigulZoneOfficer && eoSelectedZoneId ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}` : ''}`),
+        apiFetch(
+          `/api/reports/workers${
+            isDindigulZoneOfficer && eoSelectedZoneId
+              ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}`
+              : isDistrictAdmin && selectedDistrict
+              ? `?district=${encodeURIComponent(selectedDistrict)}`
+              : ''
+          }`
+        ),
         apiFetch(
           `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
         ),
@@ -289,7 +297,11 @@ export default function OfficerDashboard({ user }) {
           ? apiFetch('/api/reports/district-admins').catch(() => ({ districtAdmins: [] }))
           : Promise.resolve({ districtAdmins: [] }),
         isDistrictAdmin || isStateAdmin
-          ? apiFetch('/api/auth/zone-officers').catch(() => ({ zoneOfficers: [] }))
+          ? apiFetch(
+              `/api/auth/zone-officers${
+                isDistrictAdmin && selectedDistrict ? `?district=${encodeURIComponent(selectedDistrict)}` : ''
+              }`
+            ).catch(() => ({ zoneOfficers: [] }))
           : Promise.resolve({ zoneOfficers: [] }),
         isZoneOfficer
           ? apiFetch(
@@ -300,7 +312,7 @@ export default function OfficerDashboard({ user }) {
               }`
             ).catch(() => ({ workers: [] }))
           : Promise.resolve({ workers: [] }),
-        (isDistrictAdmin && String(user.district || '').toLowerCase() === 'dindigul') ||
+        (isDistrictAdmin && String(selectedDistrict || '').toLowerCase() === 'dindigul') ||
         (isStateAdmin && selectedDistrict === 'Dindigul') ||
         isDindigulZoneOfficer
           ? apiFetch('/api/geo/dindigul-panchayats').catch(() => ({ blocks: [], taluks: [] }))
@@ -352,7 +364,12 @@ export default function OfficerDashboard({ user }) {
     const nextZone = user.zoneId || 'dgl-tp-chinnalapatti';
     setEoSelectedZoneId(nextZone);
     setNewWorkerForm((p) => ({ ...p, zoneId: nextZone }));
-  }, [user.id, user.zoneId]);
+    if (isDistrictAdmin) {
+      const baseDist = user.district || 'Dindigul';
+      setSelectedDistrict(baseDist);
+      setZoneAccountabilityDistrict(baseDist);
+    }
+  }, [user.id, user.zoneId, user.district, isDistrictAdmin]);
 
   useEffect(() => {
     if (isDindigulZoneOfficer && eoSelectedZoneId) {
@@ -372,7 +389,11 @@ export default function OfficerDashboard({ user }) {
 
   useEffect(() => {
     if (activeTab === 'zone-officers' && (isDistrictAdmin || isStateAdmin)) {
-      apiFetch('/api/auth/zone-officers')
+      apiFetch(
+        `/api/auth/zone-officers${
+          isDistrictAdmin && selectedDistrict ? `?district=${encodeURIComponent(selectedDistrict)}` : ''
+        }`
+      )
         .then((res) => setZoneOfficers(res.zoneOfficers || []))
         .catch((err) => setOfficerFormError(err.message));
     }
@@ -395,7 +416,7 @@ export default function OfficerDashboard({ user }) {
         })
         .catch((err) => setWorkerFormError(err.message));
     }
-  }, [activeTab, isDistrictAdmin, isStateAdmin, isZoneOfficer, isDindigulZoneOfficer, eoSelectedZoneId]);
+  }, [activeTab, isDistrictAdmin, isStateAdmin, isZoneOfficer, isDindigulZoneOfficer, eoSelectedZoneId, selectedDistrict]);
 
   const mapCenter = useMemo(() => {
     const activeStateDglZone =
@@ -572,14 +593,29 @@ export default function OfficerDashboard({ user }) {
     ];
   }, [dindigulSelectorGroups]);
 
+  const districtSelectorGroups = useMemo(() => {
+    return [
+      {
+        label: 'Tamil Nadu Districts',
+        options: districts.map((d) => ({
+          zoneId: d.name,
+          name: `${d.name} District`,
+          subLabel: `${d.name} Collectorate Jurisdiction`,
+          searchText: `${d.name} district collectorate`,
+        })),
+      },
+    ];
+  }, [districts]);
+
   const districtZonesList = useMemo(() => {
     return (zonesGeoJson?.features || []).map((f) => f.properties);
   }, [zonesGeoJson]);
 
   const officerFormSelectorGroups = useMemo(() => {
+    const activeAdminDist = isDistrictAdmin ? selectedDistrict : user.district;
     const groups = [
       {
-        label: `${user.district} Zones & Town Panchayats`,
+        label: `${activeAdminDist} Zones & Town Panchayats`,
         options: districtZonesList.map((z) => ({
           zoneId: z.zoneId,
           name: z.name,
@@ -590,7 +626,7 @@ export default function OfficerDashboard({ user }) {
         })),
       },
     ];
-    if (dindigulVillageOptions.length > 0) {
+    if (String(activeAdminDist || '').toLowerCase() === 'dindigul' && dindigulVillageOptions.length > 0) {
       groups.push({
         label: `Dindigul Village Panchayats (${dindigulVillageOptions.length})`,
         options: dindigulVillageOptions.map((vp) => ({
@@ -612,7 +648,7 @@ export default function OfficerDashboard({ user }) {
       ],
     });
     return groups;
-  }, [user.district, districtZonesList, dindigulVillageOptions]);
+  }, [isDistrictAdmin, selectedDistrict, user.district, districtZonesList, dindigulVillageOptions]);
 
   const activeEoZoneLabel = useMemo(() => {
     if (!isDindigulZoneOfficer) return user.zoneName;
@@ -813,7 +849,7 @@ export default function OfficerDashboard({ user }) {
           officerSubRole: newOfficerForm.officerSubRole,
           zoneId: isCustom ? '' : chosenZone?.zoneId || newOfficerForm.zoneId,
           zoneName: finalZoneName,
-          district: user.district || 'Dindigul',
+          district: (isDistrictAdmin ? selectedDistrict : user.district) || 'Dindigul',
           email: newOfficerForm.email,
           password: newOfficerForm.password,
           phone: newOfficerForm.phone,
@@ -1041,7 +1077,7 @@ export default function OfficerDashboard({ user }) {
               {isStateAdmin
                 ? 'All Tamil Nadu Districts (State CMA View)'
                 : isDistrictAdmin
-                ? `${user.district} District Jurisdiction`
+                ? `${selectedDistrict} District Jurisdiction`
                 : `Geo-Fenced Boundary: ${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName}`}
             </span>
           </div>
@@ -1049,12 +1085,27 @@ export default function OfficerDashboard({ user }) {
             {isStateAdmin
               ? 'Tamil Nadu State Sanitation Command Center'
               : isDistrictAdmin
-              ? `${user.district} District Monitoring Dashboard`
+              ? `${selectedDistrict} District Monitoring Dashboard`
               : `${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName} — Officer Console`}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isDistrictAdmin && (
+            <SearchableZoneSelect
+              value={selectedDistrict}
+              onChange={(val) => {
+                setSelectedDistrict(val);
+                setZoneAccountabilityDistrict(val);
+                setNewOfficerForm((p) => ({ ...p, zoneId: '', zoneName: '', customZoneName: '' }));
+                setToast(`Showing ${val} District map & reports only`);
+              }}
+              groups={districtSelectorGroups}
+              fallbackLabel={`${selectedDistrict} District`}
+              placeholder="Search Tamil Nadu District..."
+              variant="amber-pill"
+            />
+          )}
           {isDindigulZoneOfficer && (
             <SearchableZoneSelect
               value={eoSelectedZoneId}
@@ -2223,11 +2274,11 @@ export default function OfficerDashboard({ user }) {
             <div>
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-teal-600 shrink-0" />
-                <span>Add EO / Sanitary Inspector ({user.district})</span>
+                <span>Add EO / Sanitary Inspector ({selectedDistrict})</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Create login access for a Town Panchayat Executive Officer (EO) or Corporation Sanitary
-                Inspector (SI) in {user.district} District.
+                Inspector (SI) in {selectedDistrict} District.
               </p>
             </div>
 
@@ -2312,7 +2363,7 @@ export default function OfficerDashboard({ user }) {
                   value={newOfficerForm.zoneId}
                   onChange={(zId) => setNewOfficerForm((p) => ({ ...p, zoneId: zId }))}
                   groups={officerFormSelectorGroups}
-                  fallbackLabel={`-- Select ${user.district} Zone / Panchayat --`}
+                  fallbackLabel={`-- Select ${selectedDistrict} Zone / Panchayat --`}
                   placeholder="Search Town / Village Panchayat (EN or தமிழ்)..."
                   variant="form"
                 />
@@ -2393,7 +2444,7 @@ export default function OfficerDashboard({ user }) {
           <div className="lg:col-span-3 min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
             <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-teal-600 shrink-0" />
-              <span>{user.district} District EOs &amp; Sanitary Inspectors ({zoneOfficers.length})</span>
+              <span>{selectedDistrict} District EOs &amp; Sanitary Inspectors ({zoneOfficers.length})</span>
             </h3>
 
             <div className="divide-y divide-slate-100">

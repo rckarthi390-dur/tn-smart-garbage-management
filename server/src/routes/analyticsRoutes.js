@@ -28,8 +28,12 @@ router.get('/summary', optionalAuth, (req, res) => {
 
   let scopeDistrict = null;
 
-  if (req.user?.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
-    scopeDistrict = req.user.district;
+  if (req.user?.role === 'DISTRICT_ADMIN') {
+    if (districtParam && districtParam !== 'All') {
+      scopeDistrict = districtParam;
+    } else if (req.user.district && req.user.district !== 'All') {
+      scopeDistrict = req.user.district;
+    }
   } else if (districtParam && districtParam !== 'All') {
     scopeDistrict = districtParam;
   }
@@ -108,10 +112,12 @@ router.get('/summary', optionalAuth, (req, res) => {
   }
 
   const districtPool =
-    (req.user?.role === 'DISTRICT_ADMIN' || req.user?.role === 'ZONE_OFFICER') &&
+    req.user?.role === 'ZONE_OFFICER' &&
     req.user.district &&
     req.user.district !== 'All'
       ? TN_DISTRICTS.filter((d) => d.name.toLowerCase() === req.user.district.toLowerCase())
+      : scopeDistrict
+      ? TN_DISTRICTS.filter((d) => d.name.toLowerCase() === scopeDistrict.toLowerCase())
       : TN_DISTRICTS;
 
   const byDistrict = districtPool.map((d) => {
@@ -137,9 +143,7 @@ router.get('/summary', optionalAuth, (req, res) => {
   const officerByZone = Object.fromEntries(officers.map((o) => [o.zoneId, o]));
 
   const effectiveZoneDistrict =
-    req.user?.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
-      ? req.user.district
-      : zoneDistrictParam && zoneDistrictParam !== 'All'
+    zoneDistrictParam && zoneDistrictParam !== 'All'
       ? zoneDistrictParam
       : scopeDistrict;
 

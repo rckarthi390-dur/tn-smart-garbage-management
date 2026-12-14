@@ -88,9 +88,12 @@ router.get('/', optionalAuth, (req, res) => {
     }
   } else if (req.user && ['DISTRICT_ADMIN', 'ZONE_OFFICER', 'WORKER'].includes(req.user.role)) {
     // Strictly lock District Admins to their District, Panchayat/Zone Officers to their Panchayat/Zone, and Workers to their tasks
-    if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
-      conditions.push('lower(r.district) = lower(?)');
-      params.push(req.user.district);
+    if (req.user.role === 'DISTRICT_ADMIN') {
+      const targetDistrict = district && district !== 'All' ? district : req.user.district;
+      if (targetDistrict && targetDistrict !== 'All') {
+        conditions.push('lower(r.district) = lower(?)');
+        params.push(targetDistrict);
+      }
     } else if (req.user.role === 'ZONE_OFFICER') {
       const scopeSql = buildZoneScopeSql(req.user, zoneId);
       conditions.push(scopeSql.clause);
@@ -160,9 +163,12 @@ router.get('/workers', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_ADMIN
   } else if (req.user.role === 'ZONE_OFFICER' && req.user.zoneId) {
     sql += ' AND zoneId = ?';
     params.push(req.user.zoneId);
-  } else if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
-    sql += ' AND district = ?';
-    params.push(req.user.district);
+  } else if (req.user.role === 'DISTRICT_ADMIN') {
+    const targetDist = req.query.district && req.query.district !== 'All' ? req.query.district : req.user.district;
+    if (targetDist && targetDist !== 'All') {
+      sql += ' AND lower(district) = lower(?)';
+      params.push(targetDist);
+    }
   } else if (req.query.zoneId) {
     sql += ' AND zoneId = ?';
     params.push(req.query.zoneId);
@@ -425,11 +431,6 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
   const report = db.prepare('SELECT * FROM reports WHERE id = ?').get(reportId);
   if (!report) return res.status(404).json({ error: 'Report not found' });
 
-  if (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All') {
-    if (String(report.district || '').toLowerCase() !== String(req.user.district).toLowerCase()) {
-      return res.status(403).json({ error: 'Report is outside your district jurisdiction' });
-    }
-  }
   if (req.user.role === 'ZONE_OFFICER') {
     if (isDindigulExecutiveOfficer(req.user)) {
       if (String(report.district || '').toLowerCase() !== 'dindigul') {
@@ -496,14 +497,6 @@ router.patch('/:id/assign', authenticate, requireRole('ZONE_OFFICER', 'DISTRICT_
       .get(Number(zoneOfficerId));
     if (!zoneOfficer) {
       return res.status(400).json({ error: 'Valid Panchayat EO / Sanitary Inspector is required' });
-    }
-    if (
-      req.user.role === 'DISTRICT_ADMIN' &&
-      req.user.district &&
-      req.user.district !== 'All' &&
-      String(zoneOfficer.district || '').toLowerCase() !== String(req.user.district).toLowerCase()
-    ) {
-      return res.status(403).json({ error: 'Cannot assign to an officer outside your district' });
     }
 
     const nowIso = new Date().toISOString();

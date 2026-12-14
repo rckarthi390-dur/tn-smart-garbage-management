@@ -255,17 +255,17 @@ router.delete('/district-admins/:id', authenticate, requireRole('STATE_ADMIN'), 
 // District Admin (or State Admin): list Zone Officers (EO & Sanitary Inspectors)
 router.get('/zone-officers', authenticate, requireRole('DISTRICT_ADMIN', 'STATE_ADMIN'), (req, res) => {
   const scopeDistrict =
-    req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
-      ? req.user.district
-      : req.query.district && req.query.district !== 'All'
+    req.query.district && req.query.district !== 'All'
       ? req.query.district
+      : req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
+      ? req.user.district
       : null;
 
   const officers = scopeDistrict
     ? db
         .prepare(
           `SELECT id, demoKey, name, email, officerSubRole, district, zoneId, zoneName, phone, createdAt
-           FROM users WHERE role = 'ZONE_OFFICER' AND district = ?
+           FROM users WHERE role = 'ZONE_OFFICER' AND lower(district) = lower(?)
            ORDER BY datetime(createdAt) DESC, id DESC`
         )
         .all(scopeDistrict)
@@ -294,9 +294,10 @@ router.post('/zone-officers', authenticate, requireRole('DISTRICT_ADMIN', 'STATE
   } = req.body || {};
 
   const targetDistrict =
-    req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
+    String(bodyDistrict || '').trim() ||
+    (req.user.role === 'DISTRICT_ADMIN' && req.user.district && req.user.district !== 'All'
       ? req.user.district
-      : String(bodyDistrict || '').trim();
+      : '');
 
   if (!name || !email || !password || !targetDistrict || !zoneName) {
     return res.status(400).json({
@@ -356,13 +357,6 @@ router.patch('/zone-officers/:id', authenticate, requireRole('DISTRICT_ADMIN', '
 
   if (!target) {
     return res.status(404).json({ error: 'EO / Sanitary Inspector account not found' });
-  }
-  if (
-    req.user.role === 'DISTRICT_ADMIN' &&
-    req.user.district &&
-    target.district !== req.user.district
-  ) {
-    return res.status(403).json({ error: 'Cannot edit officers outside your district' });
   }
 
   const { name, email, password, officerSubRole, zoneId, zoneName, phone } = req.body || {};
