@@ -43,10 +43,6 @@ export default function App() {
       .then((data) => {
         setUser(data.user);
         sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(data.user));
-        if (getHashRoute() === 'login') {
-          window.location.hash = '#/app';
-          setRoute('app');
-        }
       })
       .catch(() => {
         setToken(null);
@@ -89,6 +85,9 @@ export default function App() {
   }
 
   function handleLogout() {
+    setToken(null);
+    sessionStorage.removeItem(USER_CACHE_KEY);
+    setUser(null);
     window.location.hash = '#/';
     setRoute('login');
   }
