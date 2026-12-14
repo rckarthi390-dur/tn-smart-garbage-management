@@ -341,13 +341,13 @@ export default function WorkerView({ user }) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-5 space-y-4">
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
+          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#f6ece3] text-[#6b442a] border border-[#ead6c3]">
             Field Sanitation Worker
           </span>
-          <h1 className="text-xl font-extrabold text-slate-900 mt-1">{user.name}</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="font-display text-xl font-extrabold text-[#1a1917] mt-1">{user.name}</h1>
+          <p className="text-xs text-[#666057]">
             Area: {activeWorkerZoneLabel} ({activeTasks.length} active • {completedTasks.length} completed)
           </p>
         </div>
@@ -364,11 +364,11 @@ export default function WorkerView({ user }) {
             />
           )}
 
-          <div className="inline-flex p-1 rounded-xl bg-slate-100">
+          <div className="inline-flex p-1 rounded-xl bg-[#f1ece2] border border-[#e6dfd3]">
             <button
               onClick={() => setViewMode('map')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
-                viewMode === 'map' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600'
+                viewMode === 'map' ? 'bg-white shadow-sm text-[#1a1917]' : 'text-[#666057]'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" /> Map
@@ -376,7 +376,7 @@ export default function WorkerView({ user }) {
             <button
               onClick={() => setViewMode('list')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
-                viewMode === 'list' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600'
+                viewMode === 'list' ? 'bg-white shadow-sm text-[#1a1917]' : 'text-[#666057]'
               }`}
             >
               <List className="w-3.5 h-3.5" /> Tasks ({filteredReports.length})
@@ -389,7 +389,7 @@ export default function WorkerView({ user }) {
                 setNotifOpen((o) => !o);
                 if (!notifOpen) markNotificationsRead();
               }}
-              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800"
+              className="relative p-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425]"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
@@ -435,7 +435,7 @@ export default function WorkerView({ user }) {
 
           <button
             onClick={loadTasks}
-            className="p-2 rounded-xl bg-slate-900 text-white"
+            className="p-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white"
             title="Refresh tasks"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -523,13 +523,13 @@ export default function WorkerView({ user }) {
 
       {viewMode === 'map' ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-sm text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-[#e6dfd3] px-3.5 py-2.5 shadow-sm text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-bold text-slate-800">
+              <span className="font-bold text-[#1a1917]">
                 Showing Map &amp; Reports Only For:{' '}
-                <span className="text-amber-800">{activeWorkerZoneLabel}</span>
+                <span className="text-[#9c4221]">{activeWorkerZoneLabel}</span>
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-[#faf7f2] border border-[#e6dfd3] text-[#4b3425] font-semibold">
                 {filteredReports.length} {statusFilter === 'All' ? 'report(s)' : `${statusFilter} report(s)`}
               </span>
             </div>

@@ -1041,13 +1041,13 @@ export default function OfficerDashboard({ user }) {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-clip">
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 text-teal-800">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#f6ece3] text-[#4b3425] border border-[#e6d5c3]">
               {user.officerSubRole || user.role}
             </span>
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-[#666057]">
               {isStateAdmin
                 ? 'All Tamil Nadu Districts (State CMA View)'
                 : isDistrictAdmin
@@ -1055,7 +1055,7 @@ export default function OfficerDashboard({ user }) {
                 : `Geo-Fenced Boundary: ${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName}`}
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#1a1917] mt-1">
             {isStateAdmin
               ? 'Tamil Nadu State Sanitation Command Center'
               : isDistrictAdmin
@@ -1077,12 +1077,12 @@ export default function OfficerDashboard({ user }) {
           )}
           {isStateAdmin && (
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                <Filter className="w-3.5 h-3.5 text-slate-500" />
+              <div className="flex items-center gap-1.5 bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2">
+                <Filter className="w-3.5 h-3.5 text-[#666057]" />
                 <select
                   value={selectedDistrict}
                   onChange={(e) => setSelectedDistrict(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
+                  className="bg-transparent text-xs font-semibold text-[#1a1917] focus:outline-none"
                 >
                   <option value="All">All Tamil Nadu</option>
                   {districts.map((d) => (
@@ -1111,7 +1111,7 @@ export default function OfficerDashboard({ user }) {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800"
+            className="bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2 text-xs font-semibold text-[#1a1917]"
           >
             <option value="All">All Statuses</option>
             <option value="Pending">Pending (Red)</option>
@@ -1126,7 +1126,7 @@ export default function OfficerDashboard({ user }) {
                 setNotifOpen((o) => !o);
                 if (!notifOpen) markNotificationsRead();
               }}
-              className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800"
+              className="relative p-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425]"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
@@ -1171,7 +1171,7 @@ export default function OfficerDashboard({ user }) {
 
           <button
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white text-xs font-semibold shadow-sm transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -1207,9 +1207,9 @@ export default function OfficerDashboard({ user }) {
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div className="text-xs font-medium text-slate-500">Total Complaints</div>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1">{totals.total}</div>
+        <div className="bg-white rounded-2xl p-4 border border-[#e6dfd3] shadow-sm">
+          <div className="text-xs font-medium text-[#666057]">Total Complaints</div>
+          <div className="text-2xl font-extrabold text-[#1a1917] mt-1">{totals.total}</div>
         </div>
         <div className="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
           <div className="text-xs font-medium text-red-600 flex items-center gap-1">
@@ -1229,17 +1229,17 @@ export default function OfficerDashboard({ user }) {
           </div>
           <div className="text-2xl font-extrabold text-emerald-700 mt-1">{totals.resolved}</div>
         </div>
-        <div className="col-span-2 sm:col-span-1 bg-gradient-to-br from-teal-700 to-emerald-700 text-white rounded-2xl p-4 shadow-sm">
-          <div className="text-xs font-medium text-teal-100 flex items-center gap-1">
+        <div className="col-span-2 sm:col-span-1 bg-gradient-to-br from-[#4b3425] to-[#194532] text-white rounded-2xl p-4 shadow-sm">
+          <div className="text-xs font-medium text-[#efe4d6] flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5" /> Resolution Rate
           </div>
           <div className="text-2xl font-extrabold mt-1">{totals.resolutionRate}%</div>
-          <div className="text-[11px] text-teal-100">Avg {totals.avgResolutionHours} hrs</div>
+          <div className="text-[11px] text-[#efe4d6]">Avg {totals.avgResolutionHours} hrs</div>
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-200/70 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#ece5d8] border border-[#e0d7c7] w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('map')}
             className={`flex-1 sm:flex-initial text-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${

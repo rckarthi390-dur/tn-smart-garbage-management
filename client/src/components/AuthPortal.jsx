@@ -492,9 +492,9 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                         <button
                           type="submit"
                           disabled={Boolean(loadingKey)}
-                          className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#194532] hover:bg-[#133627] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-semibold transition"
+                          className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-semibold transition"
                         >
-                          <KeyRound className="w-4 h-4 text-emerald-200" />
+                          <KeyRound className="w-4 h-4 text-[#f3dfc4]" />
                           {loadingKey === 'manual' ? 'Signing In...' : 'Sign In to Console'}
                         </button>
                         <button
@@ -518,19 +518,19 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
           </div>
         </section>
 
-        {/* 4-Tier Administrative Structure Strip */}
-        <section className="bg-[#143627] text-white border-t border-[#1e4b37]">
+        {/* 4-Tier Administrative Structure Strip (Coffee + Sandal Contrast Band) */}
+        <section className="bg-[#3c281c] text-white border-t border-[#543a29]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-widest text-emerald-200">
+                <div className="text-[11px] font-semibold uppercase tracking-widest text-[#e8cba8]">
                   Administrative Hierarchy
                 </div>
                 <h2 className="font-display text-xl sm:text-2xl font-bold mt-1">
                   Four-tier Tamil Nadu local body governance
                 </h2>
               </div>
-              <p className="text-xs text-emerald-100/75 max-w-md">
+              <p className="text-xs text-[#e8d5c0]/85 max-w-md">
                 Every citizen report stays locked to its district collectorate, responsible panchayat or municipal zone, and assigned field crew.
               </p>
             </div>
@@ -539,14 +539,14 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
               {GOVERNANCE_TIERS.map((g) => (
                 <div
                   key={g.tier}
-                  className="rounded-xl bg-white/[0.07] border border-white/10 p-4 space-y-2"
+                  className="rounded-xl bg-white/[0.08] border border-[#f3dfc4]/15 p-4 space-y-2"
                 >
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-mono font-bold text-emerald-200">{g.tier}</span>
-                    <span className="text-emerald-100/70">{g.scope}</span>
+                    <span className="font-mono font-bold text-[#f3dfc4]">{g.tier}</span>
+                    <span className="text-[#e8d5c0]/80">{g.scope}</span>
                   </div>
                   <div className="font-bold text-sm text-white">{g.role}</div>
-                  <p className="text-xs text-emerald-100/80 leading-relaxed">{g.summary}</p>
+                  <p className="text-xs text-[#efe4d6]/85 leading-relaxed">{g.summary}</p>
                 </div>
               ))}
             </div>

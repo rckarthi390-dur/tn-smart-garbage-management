@@ -291,15 +291,15 @@ export default function CitizenView({ user }) {
   return (
     <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
       {/* Citizen Hero CTA */}
-      <div className="rounded-2xl bg-gradient-to-r from-teal-700 via-emerald-700 to-teal-800 text-white p-5 sm:p-6 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-r from-[#4b3425] via-[#5c402e] to-[#3a271b] text-white p-5 sm:p-6 shadow-md border border-[#3a271b] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#e8d5c0]">
             Tamil Nadu Citizen Sanitation Portal
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold mt-1">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold mt-1">
             Spot Garbage? Snap &amp; Auto-Route in 10 Seconds
           </h1>
-          <p className="text-xs sm:text-sm text-teal-100 mt-1 max-w-xl">
+          <p className="text-xs sm:text-sm text-[#efe4d6] mt-1 max-w-xl">
             Track Pending, Assigned, and Solved report history with exact timestamps &amp; get instant
             mobile alerts when your area is cleaned.
           </p>
@@ -309,23 +309,23 @@ export default function CitizenView({ user }) {
           {notifPermission !== 'granted' ? (
             <button
               onClick={handleEnableNotifications}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-teal-900/60 hover:bg-teal-900 text-white border border-emerald-300/30 font-semibold text-xs sm:text-sm transition"
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-black/25 hover:bg-black/35 text-white border border-white/20 font-semibold text-xs sm:text-sm transition"
             >
-              <BellRing className="w-4 h-4 text-emerald-300" />
+              <BellRing className="w-4 h-4 text-[#f3dfc4]" />
               Enable Mobile Alerts
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-900/50 border border-emerald-300/30 text-emerald-100 text-xs font-semibold">
-              <BellRing className="w-4 h-4 text-emerald-300" />
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[#f3dfc4] text-xs font-semibold">
+              <BellRing className="w-4 h-4 text-[#f3dfc4]" />
               Mobile Alerts On
             </span>
           )}
 
           <button
             onClick={openReportModal}
-            className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white hover:bg-emerald-50 text-teal-900 font-extrabold text-sm shadow-lg transition active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white hover:bg-[#faf7f2] text-[#4b3425] font-extrabold text-sm shadow-lg transition active:scale-[0.98]"
           >
-            <Camera className="w-5 h-5 text-teal-700" />
+            <Camera className="w-5 h-5 text-[#194532]" />
             Report Garbage
           </button>
         </div>
@@ -351,14 +351,14 @@ export default function CitizenView({ user }) {
       )}
 
       {/* Uniform Filter Bar + Notification Bell */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveFilter('All')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
               activeFilter === 'All'
-                ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                ? 'bg-[#4b3425] text-white border-[#4b3425] shadow-sm'
+                : 'bg-[#faf7f2] text-[#3f3a33] border-[#e6dfd3] hover:bg-[#f1ece2]'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
@@ -405,8 +405,8 @@ export default function CitizenView({ user }) {
             onClick={() => setActiveFilter('map')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
               activeFilter === 'map'
-                ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
-                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                ? 'bg-[#194532] text-white border-[#194532] shadow-sm'
+                : 'bg-[#faf7f2] text-[#3f3a33] border-[#e6dfd3] hover:bg-[#f1ece2]'
             }`}
           >
             <MapIcon className="w-3.5 h-3.5" />
@@ -494,7 +494,7 @@ export default function CitizenView({ user }) {
 
           <button
             onClick={() => loadData()}
-            className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700"
+            className="p-2.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425]"
             title="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />

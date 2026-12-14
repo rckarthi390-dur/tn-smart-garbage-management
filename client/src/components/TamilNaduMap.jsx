@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 
 const STATUS_COLORS = {
@@ -70,6 +70,8 @@ export default function TamilNaduMap({
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [mobilePanActive, setMobilePanActive] = useState(false);
   const layersRef = useRef({
     zones: null,
     markers: null,
@@ -78,12 +80,19 @@ export default function TamilNaduMap({
   });
 
   useEffect(() => {
+    const coarse =
+      typeof window !== 'undefined' &&
+      (L.Browser.mobile || window.matchMedia?.('(pointer: coarse)')?.matches);
+    setIsTouchDevice(Boolean(coarse));
+
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current, {
       center: [center?.lat || 11.1271, center?.lng || 78.6569],
       zoom: center?.zoom || 7,
       zoomControl: true,
+      dragging: !coarse,
+      scrollWheelZoom: !coarse,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -110,6 +119,45 @@ export default function TamilNaduMap({
       mapRef.current = null;
     };
   }, []);
+
+  // Allow smooth 1-finger page scrolling on mobile while supporting 2-finger map pan or explicit Move Map toggle
+  useEffect(() => {
+    const map = mapRef.current;
+    const el = containerRef.current;
+    if (!map || !el) return;
+
+    if (!isTouchDevice) {
+      map.dragging.enable();
+      el.style.touchAction = 'auto';
+      return;
+    }
+
+    if (mobilePanActive) {
+      map.dragging.enable();
+      el.style.touchAction = 'none';
+    } else {
+      map.dragging.disable();
+      el.style.touchAction = 'pan-y';
+    }
+
+    function onTouchStart(e) {
+      if (e.touches && e.touches.length >= 2) {
+        map.dragging.enable();
+      }
+    }
+    function onTouchEnd(e) {
+      if (!mobilePanActive && (!e.touches || e.touches.length < 2)) {
+        map.dragging.disable();
+      }
+    }
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [isTouchDevice, mobilePanActive]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -220,27 +268,41 @@ export default function TamilNaduMap({
   }, [reports, onSelectReport]);
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+    <div className="relative rounded-2xl overflow-hidden border border-[#e6dfd3] shadow-sm bg-[#faf7f2]">
       <div ref={containerRef} className={`w-full ${heightClass}`} />
 
-      <div className="bg-white/95 backdrop-blur px-3.5 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+      {isTouchDevice && (
+        <button
+          type="button"
+          onClick={() => setMobilePanActive((v) => !v)}
+          className={`absolute top-2.5 right-2.5 z-[400] px-3 py-1.5 rounded-full text-[11px] font-bold shadow-md border transition ${
+            mobilePanActive
+              ? 'bg-[#4b3425] text-white border-[#3b281c]'
+              : 'bg-white/95 text-[#3b281c] border-[#d9cfc0]'
+          }`}
+        >
+          {mobilePanActive ? 'Move Map: On (Lock Scroll)' : 'Scroll Page Mode • Tap to Move Map'}
+        </button>
+      )}
+
+      <div className="bg-[#fbf9f5] backdrop-blur px-3.5 py-2.5 border-t border-[#e6dfd3] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#3b2e24]">
             <span className="w-3 h-3 rounded-full bg-red-500 inline-block" /> Pending
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#3b2e24]">
             <span className="w-3 h-3 rounded-full bg-yellow-500 inline-block" /> Assigned / In-Progress
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#3b2e24]">
             <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" /> Resolved (Photo Proof)
           </span>
           {showBins && (
-            <span className="inline-flex items-center gap-1.5 font-medium text-sky-700">
-              <span className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">B1</span> MCLP Optimal Bin
+            <span className="inline-flex items-center gap-1.5 font-medium text-sky-800">
+              <span className="px-1.5 py-0.5 rounded bg-sky-700 text-white text-[10px] font-bold">B1</span> MCLP Optimal Bin
             </span>
           )}
         </div>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-[#6b5c4d] font-medium">
           {reports.length} pin{reports.length === 1 ? '' : 's'} shown
           {showHotspots ? ` • ${hotspots.length} DBSCAN hotspots` : ''}
         </span>

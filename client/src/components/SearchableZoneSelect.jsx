@@ -63,10 +63,10 @@ export default function SearchableZoneSelect({
 
   const buttonStyles =
     variant === 'orange-pill'
-      ? 'bg-orange-50 border-orange-200 text-orange-950 px-3 py-2 rounded-xl text-xs font-semibold max-w-[260px]'
+      ? 'bg-[#fbf4ee] border-[#e4ccb9] text-[#4b3425] px-3 py-2 rounded-xl text-xs font-semibold max-w-[260px]'
       : variant === 'amber-pill'
-      ? 'bg-amber-50 border-amber-200 text-amber-950 px-3 py-1.5 rounded-xl text-xs font-semibold max-w-[240px]'
-      : 'w-full px-3 py-2 rounded-xl border-slate-300 bg-white text-sm font-medium text-slate-800';
+      ? 'bg-[#faf6ee] border-[#e6d7be] text-[#4b3425] px-3 py-1.5 rounded-xl text-xs font-semibold max-w-[240px]'
+      : 'w-full px-3 py-2 rounded-xl border-[#d9d1c3] bg-white text-sm font-medium text-[#1a1917]';
 
   const dropdownAlign =
     variant === 'form'
