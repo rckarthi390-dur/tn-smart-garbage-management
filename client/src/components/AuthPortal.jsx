@@ -211,18 +211,18 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
 
       {/* Main Portal Stage */}
       <main className="flex-1">
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
             {/* Left Column: Civic Value Proposition & Live Geo-Routing Flow */}
-            <div className="lg:col-span-5 space-y-6 portal-enter">
-              <div className="space-y-4">
+            <div className="lg:col-span-5 space-y-5 lg:space-y-6 portal-enter">
+              <div className="space-y-3 sm:space-y-4">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 shadow-sm">
                   <span className="w-2 h-2 rounded-full bg-emerald-600" />
                   Zero-Sensor Public Sanitation Platform • Tamil Nadu
                 </div>
 
-                <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-extrabold text-slate-950 tracking-tight leading-[1.12]">
-                  Geo-fenced garbage reporting for Tamil Nadu.
+                <h1 className="font-display text-2xl sm:text-4xl lg:text-[42px] font-extrabold text-slate-950 tracking-tight leading-[1.15]">
+                  Report garbage anywhere in Tamil Nadu.
                 </h1>
 
                 <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
@@ -232,7 +232,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="hidden lg:flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={onGuestCitizen}
@@ -252,8 +252,8 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 </button>
               </div>
 
-              {/* Compact Metrics Strip */}
-              <div className="grid grid-cols-3 gap-3 pt-1">
+              {/* Compact Metrics Strip (Desktop) */}
+              <div className="hidden lg:grid grid-cols-3 gap-3 pt-1">
                 <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-3">
                   <div className="font-display text-lg sm:text-xl font-extrabold text-slate-900">
                     23 TP
@@ -280,8 +280,8 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 </div>
               </div>
 
-              {/* Live Workflow Diagram Card */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm">
+              {/* Live Workflow Diagram Card (Desktop) */}
+              <div className="hidden lg:block bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                     Automated Dispatch Pipeline
