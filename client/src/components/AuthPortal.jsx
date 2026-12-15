@@ -104,8 +104,8 @@ const PIPELINE_STEPS = [
   },
   {
     step: '02',
-    title: 'Geo-Fenced Auto-Routing',
-    detail: 'Turf.js and Nominatim detect the District, Taluk, and local body with 15m duplicate merge.',
+    title: 'Auto Zone Routing',
+    detail: 'Automatically detects the District, Taluk, and local body with 15m duplicate merge.',
     icon: Navigation,
   },
   {
@@ -246,9 +246,6 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
       <header className="sticky top-0 z-30 pt-3 px-3 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl border border-[#e6dfd3] shadow-sm px-3.5 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#194532] text-white flex lg:hidden items-center justify-center shrink-0 shadow-sm">
-              <MapPin className="w-4 h-4 text-emerald-200" />
-            </div>
             <img
               src="/portal/tn-emblem.webp"
               alt="Tamil Nadu Civic Emblem"
@@ -256,7 +253,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
               height={44}
               decoding="sync"
               fetchPriority="high"
-              className="hidden lg:block w-11 h-11 rounded-full object-cover border border-[#e6dfd3] bg-white shrink-0 shadow-sm"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover border border-[#e6dfd3] bg-white shrink-0 shadow-sm"
             />
             <div className="min-w-0">
               <div className="font-display font-extrabold text-sm sm:text-base tracking-tight text-[#1a1917] truncate">
@@ -368,7 +365,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#194532]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#194532] animate-pulse" />
-                    Turf.js + OSM
+                    Live Location + Maps
                   </span>
                 </div>
 
@@ -603,8 +600,8 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 </div>
 
                 <div className="px-4 sm:px-6 py-3 bg-[#fbf9f5] border-t border-[#efe9de] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#787166]">
-                  <span>OpenStreetMap Leaflet (11.1271° N, 78.6569° E)</span>
-                  <span>Turf.js Point-in-Polygon • DBSCAN Hotspots • MCLP Bins</span>
+                  <span>Tamil Nadu Live Sanitation Map (11.1271° N, 78.6569° E)</span>
+                  <span>Auto Zone Routing • Hotspot Tracking • Smart Bin Planning</span>
                 </div>
               </div>
             </div>

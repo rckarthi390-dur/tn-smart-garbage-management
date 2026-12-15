@@ -537,7 +537,7 @@ export default function ReportModal({ isOpen, onClose, onSubmitted, user }) {
               {detectingZone && (
                 <div className="flex items-center gap-2 text-xs text-teal-700">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Running Nominatim Reverse Geocoding + Turf.js Point-in-Polygon...
+                  Detecting street address and local Panchayat...
                 </div>
               )}
 

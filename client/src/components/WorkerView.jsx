@@ -686,7 +686,7 @@ export default function WorkerView({ user }) {
                       rel="noreferrer"
                       className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
                     >
-                      OSM Map
+                      Route Map
                     </a>
                     <button
                       onClick={() => openInspect(r)}

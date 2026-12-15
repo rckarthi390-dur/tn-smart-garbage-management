@@ -1498,7 +1498,7 @@ export default function OfficerDashboard({ user }) {
               }`}
             >
               <Flame className="w-3.5 h-3.5" />
-              DBSCAN Hotspots
+              Hotspot Clusters
             </button>
             <button
               onClick={() => setShowBins((s) => !s)}
@@ -1509,7 +1509,7 @@ export default function OfficerDashboard({ user }) {
               }`}
             >
               <Target className="w-3.5 h-3.5" />
-              MCLP Optimal Bins
+              Suggested Bins
             </button>
           </div>
         )}
@@ -2022,7 +2022,7 @@ export default function OfficerDashboard({ user }) {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2 mb-3">
                 <Flame className="w-4 h-4 text-red-600" />
-                DBSCAN Spatial Garbage Hotspots (CleanGreen-AI)
+                Priority Garbage Hotspots
               </h3>
               {analytics.hotspots.length === 0 ? (
                 <p className="text-xs text-slate-500">No dense spatial clusters detected yet.</p>
@@ -2060,7 +2060,7 @@ export default function OfficerDashboard({ user }) {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2 mb-3">
                 <Target className="w-4 h-4 text-sky-600" />
-                MCLP Optimal New Bin Placements (CleanGreen-AI)
+                Suggested New Bin Placements
               </h3>
               {!analytics.binPlacements?.length ? (
                 <p className="text-xs text-slate-500">No active waste clusters require new bins.</p>

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { LogOut, MapPin, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { apiFetch, getToken, setToken, warmBackend } from './api';
 import AuthPortal from './components/AuthPortal';
 
@@ -130,9 +130,14 @@ export default function App() {
       <header className="sticky top-0 z-30 pt-2.5 px-3 sm:px-6">
         <div className="max-w-7xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl border border-[#e6dfd3] shadow-sm px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#4b3425] flex items-center justify-center text-[#f4efe6] shadow-sm shrink-0">
-              <MapPin className="w-4 h-4 text-amber-200" />
-            </div>
+            <img
+              src="/portal/tn-emblem.webp"
+              alt="Tamil Nadu Civic Emblem"
+              width={40}
+              height={40}
+              decoding="sync"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-[#e6dfd3] bg-white shrink-0 shadow-sm"
+            />
             <div className="min-w-0">
               <div className="font-display font-extrabold text-sm sm:text-base text-[#1a1917] leading-none truncate">
                 TN CleanSmart

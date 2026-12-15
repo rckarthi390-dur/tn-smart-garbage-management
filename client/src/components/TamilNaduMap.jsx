@@ -200,7 +200,7 @@ export default function TamilNaduMap({
       });
       circle.bindTooltip(
         `<div style="font-size:12px;">
-          <strong>DBSCAN Hotspot #${h.clusterId} (${h.severity})</strong><br/>
+          <strong>Priority Hotspot #${h.clusterId} (${h.severity})</strong><br/>
           ${h.zoneName || h.district}<br/>
           Reports in cluster: <b>${h.reportCount}</b> (${h.unresolvedCount} active)
         </div>`
@@ -230,7 +230,7 @@ export default function TamilNaduMap({
       });
       m.bindTooltip(
         `<div style="font-size:12px;">
-          <strong>MCLP Recommended Smart Bin #${b.binRank}</strong><br/>
+          <strong>Recommended Smart Bin #${b.binRank}</strong><br/>
           ${b.zoneName || b.district}<br/>
           Covers <b>${b.coveredReports}</b> active spot(s) (Demand weight: ${b.demandWeight})
         </div>`
@@ -298,13 +298,13 @@ export default function TamilNaduMap({
           </span>
           {showBins && (
             <span className="inline-flex items-center gap-1.5 font-medium text-sky-800">
-              <span className="px-1.5 py-0.5 rounded bg-sky-700 text-white text-[10px] font-bold">B1</span> MCLP Optimal Bin
+              <span className="px-1.5 py-0.5 rounded bg-sky-700 text-white text-[10px] font-bold">B1</span> Suggested Bin
             </span>
           )}
         </div>
         <span className="text-[11px] text-[#6b5c4d] font-medium">
           {reports.length} pin{reports.length === 1 ? '' : 's'} shown
-          {showHotspots ? ` • ${hotspots.length} DBSCAN hotspots` : ''}
+          {showHotspots ? ` • ${hotspots.length} priority hotspots` : ''}
         </span>
       </div>
     </div>
