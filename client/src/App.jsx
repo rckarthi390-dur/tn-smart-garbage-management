@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { apiFetch, getToken, setToken, warmBackend } from './api';
 import AuthPortal from './components/AuthPortal';
+import tnEmblemImg from './assets/portal/tn-emblem.webp';
 
 const OfficerDashboard = lazy(() => import('./components/OfficerDashboard'));
 const WorkerView = lazy(() => import('./components/WorkerView'));
@@ -33,7 +34,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    warmBackend();
+    const warmTimer = setTimeout(() => warmBackend(), 400);
     const token = getToken();
     if (!token) {
       sessionStorage.removeItem(USER_CACHE_KEY);
@@ -42,12 +43,12 @@ export default function App() {
         window.location.hash = '#/';
       }
       setBooting(false);
-      return;
+      return () => clearTimeout(warmTimer);
     }
 
     if (getHashRoute() !== 'app') {
       setBooting(false);
-      return;
+      return () => clearTimeout(warmTimer);
     }
 
     apiFetch('/api/auth/me')
@@ -61,6 +62,7 @@ export default function App() {
         setUser(null);
       })
       .finally(() => setBooting(false));
+    return () => clearTimeout(warmTimer);
   }, []);
 
   // Sync Chrome Back (←) and Forward (→) buttons cleanly across Login, Guest, and App
@@ -136,7 +138,7 @@ export default function App() {
             className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-85 transition cursor-pointer"
           >
             <img
-              src="/portal/tn-emblem.webp"
+              src={tnEmblemImg}
               alt="Tamil Nadu Civic Emblem"
               width={40}
               height={40}

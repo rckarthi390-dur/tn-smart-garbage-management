@@ -19,6 +19,13 @@ import {
   Wrench,
 } from 'lucide-react';
 import { apiFetch, setToken } from '../api';
+import tnEmblemImg from '../assets/portal/tn-emblem.webp';
+import roleCitizenImg from '../assets/portal/role-citizen.webp';
+import roleEoImg from '../assets/portal/role-eo.webp';
+import roleSiImg from '../assets/portal/role-si.webp';
+import roleWorkerImg from '../assets/portal/role-worker.webp';
+import roleDistrictImg from '../assets/portal/role-district.webp';
+import roleStateImg from '../assets/portal/role-state.webp';
 
 const PRIMARY_DEMO_ROLES = [
   {
@@ -29,7 +36,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#1f7a5c]',
     tierPill: 'bg-[#f6e8e3] text-[#9c4221]',
     iconColor: 'text-[#1f7a5c] bg-[#eaf5f0] border-[#cce6db]',
-    avatar: '/portal/role-citizen.webp',
+    avatar: roleCitizenImg,
     icon: Camera,
     desktopBadges: [MapPin, Camera],
   },
@@ -41,7 +48,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#c85a32]',
     tierPill: 'bg-[#f6ece3] text-[#9c4221]',
     iconColor: 'text-[#c85a32] bg-[#fbf1ec] border-[#f0d8cc]',
-    avatar: '/portal/role-eo.webp',
+    avatar: roleEoImg,
     icon: UserCheck,
     desktopBadges: [UserCheck, BarChart3],
   },
@@ -53,7 +60,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#0369a1]',
     tierPill: 'bg-[#e8f2f8] text-[#075985]',
     iconColor: 'text-[#0369a1] bg-[#eff7fc] border-[#cce4f2]',
-    avatar: '/portal/role-si.webp',
+    avatar: roleSiImg,
     icon: ShieldCheck,
     desktopBadges: [ShieldCheck, ClipboardCheck],
   },
@@ -65,7 +72,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#b45309]',
     tierPill: 'bg-[#f8efe3] text-[#92400e]',
     iconColor: 'text-[#b45309] bg-[#fdf6ec] border-[#f3dfc4]',
-    avatar: '/portal/role-worker.webp',
+    avatar: roleWorkerImg,
     icon: Truck,
     desktopBadges: [Navigation, Wrench],
   },
@@ -77,7 +84,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#3f3f46]',
     tierPill: 'bg-[#f1efe9] text-[#3f3f46]',
     iconColor: 'text-[#3f3f46] bg-[#f4f3ef] border-[#e2dfd7]',
-    avatar: '/portal/role-district.webp',
+    avatar: roleDistrictImg,
     icon: Building2,
     desktopBadges: [Building2, TrendingUp],
   },
@@ -89,7 +96,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#194532]',
     tierPill: 'bg-[#e7f1ec] text-[#194532]',
     iconColor: 'text-[#194532] bg-[#edf5f1] border-[#cde0d6]',
-    avatar: '/portal/role-state.webp',
+    avatar: roleStateImg,
     icon: Globe,
     desktopBadges: [Globe, ShieldCheck],
   },
@@ -257,7 +264,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
             className="flex items-center gap-3 min-w-0 text-left hover:opacity-85 transition cursor-pointer"
           >
             <img
-              src="/portal/tn-emblem.webp"
+              src={tnEmblemImg}
               alt="Tamil Nadu Civic Emblem"
               width={44}
               height={44}
@@ -327,13 +334,13 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
               </div>
 
               {/* Desktop / Windows Hero Card with State of Tamil Nadu Illustration */}
-              <div className="hidden lg:flex bg-white rounded-2xl border border-[#e6dfd3] shadow-sm overflow-hidden min-h-[320px] items-stretch">
-                <div className="flex-1 p-6 xl:p-7 pr-2 flex flex-col justify-center gap-5 min-w-0 z-10">
-                  <h1 className="font-display text-[30px] xl:text-[34px] font-extrabold text-[#181715] tracking-tight leading-[1.14]">
+              <div className="hidden lg:flex bg-white rounded-2xl border border-[#e6dfd3] shadow-sm overflow-hidden min-h-[350px] items-stretch">
+                <div className="w-[47%] p-5 xl:p-6 pr-2 flex flex-col justify-center gap-5 min-w-0 z-10">
+                  <h1 className="font-display text-[28px] xl:text-[32px] font-extrabold text-[#181715] tracking-tight leading-[1.12]">
                     Report garbage anywhere in Tamil Nadu.
                   </h1>
 
-                  <div className="flex flex-col gap-2.5 max-w-[260px]">
+                  <div className="flex flex-col gap-2.5 max-w-[240px]">
                     <button
                       type="button"
                       onClick={onGuestCitizen}
@@ -354,15 +361,15 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   </div>
                 </div>
 
-                <div className="w-[48%] shrink-0 bg-white relative overflow-hidden flex items-center justify-center p-2">
+                <div className="w-[53%] shrink-0 bg-white relative overflow-hidden flex items-center justify-center p-1">
                   <img
                     src="/portal/tn-hero-map.webp"
                     alt="State of Tamil Nadu Map Illustration"
-                    width={441}
-                    height={616}
+                    width={661}
+                    height={924}
                     decoding="sync"
                     fetchPriority="high"
-                    className="w-full h-full max-h-[305px] object-contain mix-blend-multiply select-none pointer-events-none"
+                    className="w-full h-full max-h-[345px] object-contain select-none pointer-events-none"
                   />
                 </div>
               </div>
@@ -505,7 +512,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                                 width={56}
                                 height={56}
                                 decoding="sync"
-                                className="w-14 h-14 rounded-xl object-cover bg-white mix-blend-multiply shrink-0"
+                                className="w-14 h-14 rounded-xl object-cover bg-white shrink-0"
                               />
                               <span
                                 className={`text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${item.tierPill}`}
