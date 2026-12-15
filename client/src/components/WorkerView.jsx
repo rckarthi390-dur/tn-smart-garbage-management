@@ -47,7 +47,6 @@ export default function WorkerView({ user }) {
   const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
   const [selectedDate, setSelectedDate] = useState('');
-  const [backlogMode, setBacklogMode] = useState('unfinished'); // 'unfinished' | 'all'
   const [viewMode, setViewModeState] = useState(getInitialWorkerMode);
   const lastReportRef = useRef(null);
   const lastResolveRef = useRef(null);
@@ -364,29 +363,32 @@ export default function WorkerView({ user }) {
   const completedTasks = periodReports.filter((r) => r.status === 'Resolved');
 
   const filteredReports = useMemo(() => {
-    if (statusFilter === 'Backlog') {
-      return backlogMode === 'all' ? beforeMonthsAll : beforeMonthsUnfinished;
-    }
     if (statusFilter === 'All') return periodReports;
     return periodReports.filter((r) => r.status === statusFilter);
-  }, [periodReports, beforeMonthsAll, beforeMonthsUnfinished, statusFilter, backlogMode]);
+  }, [periodReports, statusFilter]);
 
   function handleYearChange(y) {
     setSelectedYear(y);
     setSelectedDate('');
     if (y === 'All') {
       setSelectedMonth('All');
-    } else if (selectedMonth !== 'All' && !selectedMonth.startsWith(`${y}-`)) {
+    } else if (
+      selectedMonth !== 'All' &&
+      !selectedMonth.startsWith('__') &&
+      !selectedMonth.startsWith(`${y}-`)
+    ) {
       setSelectedMonth('All');
     }
-    if (statusFilter === 'Backlog') setStatusFilter('All');
   }
 
   function handleMonthChange(m) {
     setSelectedMonth(m);
     setSelectedDate('');
-    if (m !== 'All') setSelectedYear(m.slice(0, 4));
-    if (statusFilter === 'Backlog') setStatusFilter('All');
+    if (m.startsWith('__')) {
+      setSelectedYear('All');
+    } else if (m !== 'All') {
+      setSelectedYear(m.slice(0, 4));
+    }
   }
 
   function handleDateChange(d) {
@@ -395,14 +397,12 @@ export default function WorkerView({ user }) {
       setSelectedYear(d.slice(0, 4));
       setSelectedMonth(d.slice(0, 7));
     }
-    if (statusFilter === 'Backlog') setStatusFilter('All');
   }
 
   function resetCurrentMonth() {
     setSelectedYear(getCurrentYearKey());
     setSelectedMonth(getCurrentMonthKey());
     setSelectedDate('');
-    if (statusFilter === 'Backlog') setStatusFilter('All');
   }
 
   return (
@@ -538,6 +538,8 @@ export default function WorkerView({ user }) {
         onChangeMonth={handleMonthChange}
         onChangeDate={handleDateChange}
         onResetCurrentMonth={resetCurrentMonth}
+        beforeUnfinishedCount={beforeMonthsUnfinished.length}
+        beforeAllCount={beforeMonthsAll.length}
         summary={{
           total: periodReports.length,
           pending: pendingCount,
@@ -546,8 +548,8 @@ export default function WorkerView({ user }) {
         }}
       />
 
-      {/* Status Filter & Summary Cards (Total Complaints / Pending / Assigned / Resolved / Before Months) */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      {/* Status Filter & Summary Cards (Total Complaints / Pending / Assigned / Resolved) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           {
             key: 'All',
@@ -581,65 +583,20 @@ export default function WorkerView({ user }) {
             idleClass: 'border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50/40',
             subClass: statusFilter === 'Resolved' ? 'text-emerald-100' : 'text-emerald-600',
           },
-          {
-            key: 'Backlog',
-            label: 'Before Months Unfinished',
-            count: beforeMonthsUnfinished.length,
-            activeClass: 'border-[#c85a32] bg-[#c85a32] text-white shadow-sm',
-            idleClass: 'border-[#f0d8cc] bg-[#fbf1ec] text-[#9c4221] hover:bg-[#f6e4da]',
-            subClass: statusFilter === 'Backlog' ? 'text-orange-100' : 'text-[#9c4221]',
-          },
         ].map((card) => (
           <button
             key={card.key}
             type="button"
             onClick={() => setStatusFilter(card.key)}
             className={`text-left rounded-2xl border p-3.5 shadow-sm transition ${
-              card.key === 'Backlog' ? 'col-span-2 sm:col-span-1' : ''
-            } ${statusFilter === card.key ? card.activeClass : card.idleClass}`}
+              statusFilter === card.key ? card.activeClass : card.idleClass
+            }`}
           >
             <div className={`text-xs font-semibold ${card.subClass}`}>{card.label}</div>
             <div className="text-2xl font-extrabold mt-0.5">{card.count}</div>
           </button>
         ))}
       </div>
-
-      {statusFilter === 'Backlog' && (
-        <div className="bg-white rounded-2xl border border-[#f0d8cc] p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-          <div>
-            <div className="font-bold text-[#9c4221]">
-              Before Months Carry-Over &amp; Work Verification
-            </div>
-            <div className="text-[#666057] mt-0.5">
-              Check reports from earlier months left unfinished at month-end or verify past completed work.
-            </div>
-          </div>
-          <div className="inline-flex p-1 rounded-xl bg-[#f4efe6] border border-[#e6dfd3] shrink-0">
-            <button
-              type="button"
-              onClick={() => setBacklogMode('unfinished')}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
-                backlogMode === 'unfinished'
-                  ? 'bg-[#c85a32] text-white shadow-sm'
-                  : 'text-[#4b3425]'
-              }`}
-            >
-              Unfinished ({beforeMonthsUnfinished.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setBacklogMode('all')}
-              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
-                backlogMode === 'all'
-                  ? 'bg-[#4b3425] text-white shadow-sm'
-                  : 'text-[#4b3425]'
-              }`}
-            >
-              All Previous Work ({beforeMonthsAll.length})
-            </button>
-          </div>
-        </div>
-      )}
 
       {toast && (
         <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between">

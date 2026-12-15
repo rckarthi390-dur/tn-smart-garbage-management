@@ -18,6 +18,8 @@ export default function PeriodFilterBar({
   onChangeMonth,
   onChangeDate,
   onResetCurrentMonth,
+  beforeUnfinishedCount = 0,
+  beforeAllCount = 0,
   summary = null,
 }) {
   const currentMonth = getCurrentMonthKey();
@@ -35,6 +37,10 @@ export default function PeriodFilterBar({
 
   const activePeriodLabel = selectedDate
     ? formatYmdLabel(selectedDate)
+    : selectedMonth === '__before_unfinished__'
+    ? 'Before Months Unfinished'
+    : selectedMonth === '__before_all__'
+    ? 'All Previous Months Work'
     : selectedMonth === currentMonth
     ? `This Month (${formatMonthLabel(currentMonth)})`
     : selectedMonth === prevMonth
@@ -74,6 +80,12 @@ export default function PeriodFilterBar({
           className="px-2.5 py-1.5 rounded-xl border border-[#d9d1c3] bg-[#faf7f2] text-xs font-semibold text-[#1a1917] focus:outline-none focus:ring-2 focus:ring-[#4b3425]/30"
         >
           <option value="All">All Months</option>
+          <option value="__before_unfinished__">
+            Before Months Unfinished ({beforeUnfinishedCount})
+          </option>
+          <option value="__before_all__">
+            Before Months All Work ({beforeAllCount})
+          </option>
           {visibleMonths.map((m) => (
             <option key={m} value={m}>
               {m === currentMonth

@@ -27,6 +27,7 @@ import {
 import {
   buildPeriodOptions,
   filterReportsByPeriod,
+  getBeforeMonthsReports,
   getBeforeMonthsUnfinished,
   getCurrentMonthKey,
   getCurrentYearKey,
@@ -289,7 +290,8 @@ export default function CitizenView({ user }) {
     [myReports, selectedYear, selectedMonth, selectedDate]
   );
 
-  const backlogReports = useMemo(() => getBeforeMonthsUnfinished(myReports), [myReports]);
+  const beforeMonthsAll = useMemo(() => getBeforeMonthsReports(myReports), [myReports]);
+  const beforeMonthsUnfinished = useMemo(() => getBeforeMonthsUnfinished(myReports), [myReports]);
 
   const counts = useMemo(() => {
     return {
@@ -297,15 +299,13 @@ export default function CitizenView({ user }) {
       Pending: periodReports.filter((r) => r.status === 'Pending').length,
       Assigned: periodReports.filter((r) => r.status === 'Assigned').length,
       Resolved: periodReports.filter((r) => r.status === 'Resolved').length,
-      Backlog: backlogReports.length,
     };
-  }, [periodReports, backlogReports]);
+  }, [periodReports]);
 
   const filteredReports = useMemo(() => {
-    if (activeFilter === 'backlog') return backlogReports;
     if (activeFilter === 'All' || activeFilter === 'map') return periodReports;
     return periodReports.filter((r) => r.status === activeFilter);
-  }, [periodReports, backlogReports, activeFilter]);
+  }, [periodReports, activeFilter]);
 
   const mapPublicReports = useMemo(
     () =>
@@ -322,7 +322,11 @@ export default function CitizenView({ user }) {
     setSelectedDate('');
     if (y === 'All') {
       setSelectedMonth('All');
-    } else if (selectedMonth !== 'All' && !selectedMonth.startsWith(`${y}-`)) {
+    } else if (
+      selectedMonth !== 'All' &&
+      !selectedMonth.startsWith('__') &&
+      !selectedMonth.startsWith(`${y}-`)
+    ) {
       setSelectedMonth('All');
     }
   }
@@ -330,7 +334,9 @@ export default function CitizenView({ user }) {
   function handleMonthChange(m) {
     setSelectedMonth(m);
     setSelectedDate('');
-    if (m !== 'All') {
+    if (m.startsWith('__')) {
+      setSelectedYear('All');
+    } else if (m !== 'All') {
       setSelectedYear(m.slice(0, 4));
     }
   }
@@ -481,20 +487,6 @@ export default function CitizenView({ user }) {
             <MapIcon className="w-3.5 h-3.5" />
             Tamil Nadu Map ({mapPublicReports.length})
           </button>
-
-          {counts.Backlog > 0 && (
-            <button
-              onClick={() => setActiveFilter('backlog')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                activeFilter === 'backlog'
-                  ? 'bg-[#c85a32] text-white border-[#c85a32] shadow-sm'
-                  : 'bg-[#fbf1ec] text-[#9c4221] border-[#f0d8cc] hover:bg-[#f6e4da]'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              Before Months Unfinished ({counts.Backlog})
-            </button>
-          )}
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
@@ -595,6 +587,8 @@ export default function CitizenView({ user }) {
         onChangeMonth={handleMonthChange}
         onChangeDate={handleDateChange}
         onResetCurrentMonth={resetCurrentMonth}
+        beforeUnfinishedCount={beforeMonthsUnfinished.length}
+        beforeAllCount={beforeMonthsAll.length}
         summary={{
           total: counts.All,
           pending: counts.Pending,
@@ -613,15 +607,6 @@ export default function CitizenView({ user }) {
             </span>
           </div>
           <span className="font-bold shrink-0">{counts.Resolved} Solved</span>
-        </div>
-      )}
-
-      {activeFilter === 'backlog' && (
-        <div className="rounded-2xl bg-[#fbf1ec] border border-[#f0d8cc] px-4 py-3 flex items-center justify-between gap-3 text-xs text-[#7c3217]">
-          <span>
-            <strong>Before Months Unfinished:</strong> Reports from earlier months that are still Pending or Assigned.
-          </span>
-          <span className="font-bold shrink-0">{counts.Backlog} Pending/Assigned</span>
         </div>
       )}
 

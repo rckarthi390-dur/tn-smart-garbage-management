@@ -83,6 +83,12 @@ export function filterReportsByPeriod(reports = [], { year = 'All', month = 'All
   if (date) {
     return reports.filter((r) => toLocalYmd(r.createdAt) === date);
   }
+  if (month === '__before_unfinished__') {
+    return getBeforeMonthsUnfinished(reports);
+  }
+  if (month === '__before_all__') {
+    return getBeforeMonthsReports(reports);
+  }
   if (month && month !== 'All') {
     return reports.filter((r) => toLocalYmd(r.createdAt).startsWith(month));
   }

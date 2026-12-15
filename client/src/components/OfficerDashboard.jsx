@@ -73,7 +73,6 @@ export default function OfficerDashboard({ user }) {
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
   const [selectedDate, setSelectedDate] = useState('');
   const [queueSubFilter, setQueueSubFilter] = useState('All'); // 'All' | 'Pending' | 'Assigned'
-  const [backlogMode, setBacklogMode] = useState('unfinished'); // 'unfinished' | 'all'
   const [analyticsMonth, setAnalyticsMonth] = useState(getCurrentMonthKey);
   const [analyticsDate, setAnalyticsDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -283,7 +282,8 @@ export default function OfficerDashboard({ user }) {
         ? `&zoneId=${encodeURIComponent(user.zoneId)}`
         : '';
       const yearQuery = selectedYear && selectedYear !== 'All' ? `&year=${encodeURIComponent(selectedYear)}` : '';
-      const effMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
+      const rawEffMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
+      const effMonth = rawEffMonth && rawEffMonth.startsWith('__') ? 'All' : rawEffMonth;
       const effDate = selectedDate || analyticsDate;
       const monthQuery = effMonth && effMonth !== 'All' ? `&month=${encodeURIComponent(effMonth)}` : '';
       const dateQuery = effDate ? `&date=${encodeURIComponent(effDate)}` : '';
@@ -372,7 +372,7 @@ export default function OfficerDashboard({ user }) {
   }, [user.id]);
 
   useEffect(() => {
-    if (activeTab === 'panchayats') {
+    if (activeTab === 'panchayats' || activeTab === 'backlog') {
       setActiveTabState('map');
     }
   }, [activeTab]);
@@ -416,7 +416,8 @@ export default function OfficerDashboard({ user }) {
         ? `&zoneId=${encodeURIComponent(activeStateDglZone)}`
         : '';
     const yearQuery = selectedYear && selectedYear !== 'All' ? `&year=${encodeURIComponent(selectedYear)}` : '';
-    const effMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
+    const rawEffMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
+    const effMonth = rawEffMonth && rawEffMonth.startsWith('__') ? 'All' : rawEffMonth;
     const effDate = selectedDate || analyticsDate;
     const monthQuery = effMonth && effMonth !== 'All' ? `&month=${encodeURIComponent(effMonth)}` : '';
     const dateQuery = effDate ? `&date=${encodeURIComponent(effDate)}` : '';
@@ -1119,11 +1120,6 @@ export default function OfficerDashboard({ user }) {
     [periodReports]
   );
 
-  const backlogDisplayReports = useMemo(
-    () => (backlogMode === 'all' ? beforeMonthsAll : beforeMonthsUnfinished),
-    [backlogMode, beforeMonthsAll, beforeMonthsUnfinished]
-  );
-
   function handleYearChange(y) {
     setSelectedYear(y);
     setSelectedDate('');
@@ -1131,7 +1127,11 @@ export default function OfficerDashboard({ user }) {
     if (y === 'All') {
       setSelectedMonth('All');
       setAnalyticsMonth('All');
-    } else if (selectedMonth !== 'All' && !selectedMonth.startsWith(`${y}-`)) {
+    } else if (
+      selectedMonth !== 'All' &&
+      !selectedMonth.startsWith('__') &&
+      !selectedMonth.startsWith(`${y}-`)
+    ) {
       setSelectedMonth('All');
       setAnalyticsMonth('All');
     }
@@ -1139,10 +1139,15 @@ export default function OfficerDashboard({ user }) {
 
   function handleMonthChange(m) {
     setSelectedMonth(m);
-    setAnalyticsMonth(m);
     setSelectedDate('');
     setAnalyticsDate('');
-    if (m !== 'All') setSelectedYear(m.slice(0, 4));
+    if (m.startsWith('__')) {
+      setSelectedYear('All');
+      setAnalyticsMonth('All');
+    } else {
+      setAnalyticsMonth(m);
+      if (m !== 'All') setSelectedYear(m.slice(0, 4));
+    }
   }
 
   function handleDateChange(d) {
@@ -1372,6 +1377,8 @@ export default function OfficerDashboard({ user }) {
         onChangeMonth={handleMonthChange}
         onChangeDate={handleDateChange}
         onResetCurrentMonth={resetCurrentMonth}
+        beforeUnfinishedCount={beforeMonthsUnfinished.length}
+        beforeAllCount={beforeMonthsAll.length}
         summary={{
           total: totals.total,
           pending: totals.pending,
@@ -1463,15 +1470,6 @@ export default function OfficerDashboard({ user }) {
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             Resolved ({resolvedReports.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('backlog')}
-            className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
-              activeTab === 'backlog' ? 'bg-white text-[#9c4221] shadow-sm' : 'text-[#9c4221]'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5 text-[#c85a32] shrink-0" />
-            Before Months ({beforeMonthsUnfinished.length})
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
@@ -1838,125 +1836,6 @@ export default function OfficerDashboard({ user }) {
                       className="text-teal-700 font-semibold hover:underline shrink-0 ml-2"
                     >
                       View Before/After
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {activeTab === 'backlog' && (
-        <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-[#f0d8cc] p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-base text-[#9c4221] flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#c85a32] shrink-0" />
-                <span>Before Months Carry-Over &amp; Work Verification</span>
-              </h3>
-              <p className="text-xs text-[#666057] mt-0.5">
-                Check reports from earlier months left unfinished at month-end, or review previous months&apos; completed vs unfinished work.
-              </p>
-            </div>
-            <div className="inline-flex p-1 rounded-xl bg-[#f4efe6] border border-[#e6dfd3] self-start md:self-auto shrink-0">
-              <button
-                type="button"
-                onClick={() => setBacklogMode('unfinished')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  backlogMode === 'unfinished'
-                    ? 'bg-[#c85a32] text-white shadow-sm'
-                    : 'text-[#4b3425]'
-                }`}
-              >
-                Unfinished at Month-End ({beforeMonthsUnfinished.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setBacklogMode('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                  backlogMode === 'all'
-                    ? 'bg-[#4b3425] text-white shadow-sm'
-                    : 'text-[#4b3425]'
-                }`}
-              >
-                All Previous Months Work ({beforeMonthsAll.length})
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white rounded-2xl border border-[#e6dfd3] p-3.5 text-xs">
-              <div className="text-[#666057] font-medium">Earlier Months Total</div>
-              <div className="text-xl font-extrabold text-[#1a1917] mt-0.5">{beforeMonthsAll.length}</div>
-            </div>
-            <div className="bg-white rounded-2xl border border-red-200 p-3.5 text-xs">
-              <div className="text-red-700 font-medium">Unfinished (Pending/Assigned)</div>
-              <div className="text-xl font-extrabold text-red-700 mt-0.5">{beforeMonthsUnfinished.length}</div>
-            </div>
-            <div className="bg-white rounded-2xl border border-emerald-200 p-3.5 text-xs">
-              <div className="text-emerald-700 font-medium">Finished in Past Months</div>
-              <div className="text-xl font-extrabold text-emerald-700 mt-0.5">
-                {beforeMonthsAll.filter((r) => r.status === 'Resolved').length}
-              </div>
-            </div>
-          </div>
-
-          {backlogDisplayReports.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-[#e6dfd3] p-8 text-center text-sm text-[#666057]">
-              {backlogMode === 'unfinished'
-                ? 'Great! Zero unfinished complaints left over from previous months.'
-                : 'No historical complaints recorded in earlier months.'}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {backlogDisplayReports.map((r) => (
-                <div
-                  key={r.id}
-                  className={`bg-white rounded-2xl border p-4 shadow-sm flex flex-col justify-between gap-3 ${
-                    r.status === 'Resolved' ? 'border-emerald-200' : 'border-[#f0d8cc]'
-                  }`}
-                >
-                  <div className="flex gap-3">
-                    <img
-                      src={assetUrl(r.status === 'Resolved' && r.afterPhotoUrl ? r.afterPhotoUrl : r.beforePhotoUrl)}
-                      alt={r.category}
-                      loading="lazy"
-                      decoding="async"
-                      onClick={() => openInspectModal(r)}
-                      className="w-24 h-24 rounded-xl object-cover border border-[#e6dfd3] cursor-pointer shrink-0"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[#1a1917]">{r.ticketCode}</span>
-                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}>
-                          {r.status}
-                        </span>
-                      </div>
-                      <div className="text-sm font-bold text-[#1a1917]">{r.category}</div>
-                      <div className="text-xs text-[#666057] truncate">
-                        {r.areaName} • {r.district}
-                      </div>
-                      <div className="text-[11px] text-[#7c3217] font-semibold">
-                        Reported: {formatDateTime(r.createdAt)}
-                      </div>
-                      <div className="text-[11px] text-teal-800 truncate">
-                        {r.zoneName} • {r.assignedWorkerName ? `Worker: ${r.assignedWorkerName}` : 'Unassigned'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-[#f0eae0] flex items-center justify-between text-xs">
-                    <span className="text-[#666057] font-medium">
-                      {r.status === 'Resolved'
-                        ? `Solved: ${formatDateTime(r.resolvedAt || r.createdAt)}`
-                        : 'Pending / Carried over from earlier month'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openInspectModal(r)}
-                      className="px-3 py-1.5 rounded-lg bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425] font-semibold"
-                    >
-                      Inspect
                     </button>
                   </div>
                 </div>
