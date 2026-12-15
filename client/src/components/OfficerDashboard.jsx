@@ -27,12 +27,14 @@ import {
 import { apiFetch, assetUrl, cachedGetOnce } from '../api';
 import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
 import {
+  TWELVE_MONTHS,
   buildPeriodOptions,
   filterReportsByPeriod,
   getBeforeMonthsReports,
   getBeforeMonthsUnfinished,
-  getCurrentMonthKey,
+  getCurrentMonthNum,
   getCurrentYearKey,
+  getMonthNameByNum,
 } from '../utils/dateFilter';
 import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
@@ -70,11 +72,9 @@ export default function OfficerDashboard({ user }) {
     isStateAdmin ? 'All' : user.district || 'Dindigul'
   );
   const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
-  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthNum);
   const [queueSubFilter, setQueueSubFilter] = useState('All'); // 'All' | 'Pending' | 'Assigned'
-  const [analyticsMonth, setAnalyticsMonth] = useState(getCurrentMonthKey);
-  const [analyticsDate, setAnalyticsDate] = useState('');
+  const [analyticsMonth, setAnalyticsMonth] = useState(getCurrentMonthNum);
   const [statusFilter, setStatusFilter] = useState('All');
   const [activeTab, setActiveTabState] = useState(getInitialOfficerTab);
 
@@ -284,9 +284,7 @@ export default function OfficerDashboard({ user }) {
       const yearQuery = selectedYear && selectedYear !== 'All' ? `&year=${encodeURIComponent(selectedYear)}` : '';
       const rawEffMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
       const effMonth = rawEffMonth && rawEffMonth.startsWith('__') ? 'All' : rawEffMonth;
-      const effDate = selectedDate || analyticsDate;
       const monthQuery = effMonth && effMonth !== 'All' ? `&month=${encodeURIComponent(effMonth)}` : '';
-      const dateQuery = effDate ? `&date=${encodeURIComponent(effDate)}` : '';
       const zoneDistQuery =
         zoneAccountabilityDistrict && zoneAccountabilityDistrict !== 'All'
           ? `&zoneDistrict=${encodeURIComponent(zoneAccountabilityDistrict)}`
@@ -308,7 +306,7 @@ export default function OfficerDashboard({ user }) {
           }`
         ),
         apiFetch(
-          `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
+          `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${eoZoneQuery}`
         ),
         isStateAdmin || isDistrictAdmin
           ? apiFetch('/api/reports/district-admins').catch(() => ({ districtAdmins: [] }))
@@ -418,20 +416,18 @@ export default function OfficerDashboard({ user }) {
     const yearQuery = selectedYear && selectedYear !== 'All' ? `&year=${encodeURIComponent(selectedYear)}` : '';
     const rawEffMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
     const effMonth = rawEffMonth && rawEffMonth.startsWith('__') ? 'All' : rawEffMonth;
-    const effDate = selectedDate || analyticsDate;
     const monthQuery = effMonth && effMonth !== 'All' ? `&month=${encodeURIComponent(effMonth)}` : '';
-    const dateQuery = effDate ? `&date=${encodeURIComponent(effDate)}` : '';
     const zoneDistQuery =
       zoneAccountabilityDistrict && zoneAccountabilityDistrict !== 'All'
         ? `&zoneDistrict=${encodeURIComponent(zoneAccountabilityDistrict)}`
         : '';
 
     apiFetch(
-      `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
+      `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${eoZoneQuery}`
     )
       .then((anaRes) => setAnalytics(anaRes))
       .catch(() => {});
-  }, [selectedYear, selectedMonth, selectedDate, analyticsMonth, analyticsDate, zoneAccountabilityDistrict]);
+  }, [selectedYear, selectedMonth, analyticsMonth, zoneAccountabilityDistrict]);
 
   useEffect(() => {
     if (activeTab === 'zone-officers' && (isDistrictAdmin || isStateAdmin)) {
@@ -1098,9 +1094,8 @@ export default function OfficerDashboard({ user }) {
       filterReportsByPeriod(reports, {
         year: selectedYear,
         month: selectedMonth,
-        date: selectedDate,
       }),
-    [reports, selectedYear, selectedMonth, selectedDate]
+    [reports, selectedYear, selectedMonth]
   );
 
   const beforeMonthsAll = useMemo(() => getBeforeMonthsReports(reports), [reports]);
@@ -1122,52 +1117,27 @@ export default function OfficerDashboard({ user }) {
 
   function handleYearChange(y) {
     setSelectedYear(y);
-    setSelectedDate('');
-    setAnalyticsDate('');
-    if (y === 'All') {
+    if (y === 'All' && !selectedMonth.startsWith('__')) {
       setSelectedMonth('All');
       setAnalyticsMonth('All');
-    } else if (
-      selectedMonth !== 'All' &&
-      !selectedMonth.startsWith('__') &&
-      !selectedMonth.startsWith(`${y}-`)
-    ) {
-      setSelectedMonth('All');
-      setAnalyticsMonth('All');
+    } else if (selectedMonth.startsWith('__')) {
+      const m = getCurrentMonthNum();
+      setSelectedMonth(m);
+      setAnalyticsMonth(m);
     }
   }
 
   function handleMonthChange(m) {
     setSelectedMonth(m);
-    setSelectedDate('');
-    setAnalyticsDate('');
     if (m.startsWith('__')) {
       setSelectedYear('All');
       setAnalyticsMonth('All');
     } else {
       setAnalyticsMonth(m);
-      if (m !== 'All') setSelectedYear(m.slice(0, 4));
+      if (selectedYear === 'All' && m !== 'All') {
+        setSelectedYear(getCurrentYearKey());
+      }
     }
-  }
-
-  function handleDateChange(d) {
-    setSelectedDate(d);
-    setAnalyticsDate(d);
-    if (d) {
-      setSelectedYear(d.slice(0, 4));
-      setSelectedMonth(d.slice(0, 7));
-      setAnalyticsMonth(d.slice(0, 7));
-    }
-  }
-
-  function resetCurrentMonth() {
-    const cy = getCurrentYearKey();
-    const cm = getCurrentMonthKey();
-    setSelectedYear(cy);
-    setSelectedMonth(cm);
-    setAnalyticsMonth(cm);
-    setSelectedDate('');
-    setAnalyticsDate('');
   }
 
   const periodPendingCount = periodReports.filter((r) => r.status === 'Pending').length;
@@ -1369,14 +1339,10 @@ export default function OfficerDashboard({ user }) {
 
       <PeriodFilterBar
         years={periodOptions.years}
-        months={periodOptions.months}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
-        selectedDate={selectedDate}
         onChangeYear={handleYearChange}
         onChangeMonth={handleMonthChange}
-        onChangeDate={handleDateChange}
-        onResetCurrentMonth={resetCurrentMonth}
         beforeUnfinishedCount={beforeMonthsUnfinished.length}
         beforeAllCount={beforeMonthsAll.length}
         summary={{
@@ -1904,46 +1870,27 @@ export default function OfficerDashboard({ user }) {
                   Zone-Wise EO &amp; Sanitary Inspector Accountability
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Filter by Month, Date, or District to inspect complaints and resolved records per EO / SI.
+                  Filter by Year, Month, or District to inspect complaints and resolved records per EO / SI.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Month Picker Dropdown */}
+                {/* Month Picker Dropdown (12 Months) */}
                 <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
                   <Calendar className="w-3.5 h-3.5 text-teal-600" />
                   <select
                     value={analyticsMonth}
-                    onChange={(e) => {
-                      setAnalyticsMonth(e.target.value);
-                      setAnalyticsDate('');
-                    }}
+                    onChange={(e) => setAnalyticsMonth(e.target.value)}
                     className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
                   >
                     <option value="All">All Months</option>
-                    {(analytics.availableMonths || []).map((ym) => {
-                      const [y, m] = ym.split('-');
-                      const label = new Date(Number(y), Number(m) - 1, 1).toLocaleString('en-IN', {
-                        month: 'long',
-                        year: 'numeric',
-                      });
-                      return (
-                        <option key={ym} value={ym}>
-                          {label}
-                        </option>
-                      );
-                    })}
+                    {TWELVE_MONTHS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
-
-                {/* Exact Date Picker */}
-                <input
-                  type="date"
-                  value={analyticsDate}
-                  onChange={(e) => setAnalyticsDate(e.target.value)}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-800"
-                  title="Filter by exact date"
-                />
 
                 {/* District Filter Dropdown */}
                 {isStateAdmin && (
@@ -1964,11 +1911,10 @@ export default function OfficerDashboard({ user }) {
                   </div>
                 )}
 
-                {(analyticsMonth !== 'All' || analyticsDate || (isStateAdmin && zoneAccountabilityDistrict !== 'All')) && (
+                {(analyticsMonth !== 'All' || (isStateAdmin && zoneAccountabilityDistrict !== 'All')) && (
                   <button
                     onClick={() => {
                       setAnalyticsMonth('All');
-                      setAnalyticsDate('');
                       if (isStateAdmin) setZoneAccountabilityDistrict('All');
                     }}
                     className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
@@ -2027,11 +1973,9 @@ export default function OfficerDashboard({ user }) {
                   Matching Complaints &amp; Resolved Tickets ({analytics.matchingReports?.length || 0})
                 </span>
                 <span className="text-slate-500">
-                  {analyticsDate
-                    ? `Date: ${analyticsDate}`
-                    : analyticsMonth !== 'All'
-                    ? `Month: ${analyticsMonth}`
-                    : 'All Dates'}{' '}
+                  {analyticsMonth !== 'All'
+                    ? `Month: ${getMonthNameByNum(analyticsMonth)}`
+                    : 'All Months'}{' '}
                   • {zoneAccountabilityDistrict === 'All' ? 'All Districts' : `${zoneAccountabilityDistrict} District`}
                 </span>
               </div>

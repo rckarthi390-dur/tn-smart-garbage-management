@@ -29,7 +29,7 @@ import {
   filterReportsByPeriod,
   getBeforeMonthsReports,
   getBeforeMonthsUnfinished,
-  getCurrentMonthKey,
+  getCurrentMonthNum,
   getCurrentYearKey,
 } from '../utils/dateFilter';
 import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
@@ -113,8 +113,7 @@ export default function CitizenView({ user }) {
   const [districts, setDistricts] = useState([]);
   const [selectedDistrict, setSelectedDistrict] = useState('All');
   const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
-  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthNum);
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
 
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -285,9 +284,8 @@ export default function CitizenView({ user }) {
       filterReportsByPeriod(myReports, {
         year: selectedYear,
         month: selectedMonth,
-        date: selectedDate,
       }),
-    [myReports, selectedYear, selectedMonth, selectedDate]
+    [myReports, selectedYear, selectedMonth]
   );
 
   const beforeMonthsAll = useMemo(() => getBeforeMonthsReports(myReports), [myReports]);
@@ -312,47 +310,26 @@ export default function CitizenView({ user }) {
       filterReportsByPeriod(publicReports, {
         year: selectedYear,
         month: selectedMonth,
-        date: selectedDate,
       }),
-    [publicReports, selectedYear, selectedMonth, selectedDate]
+    [publicReports, selectedYear, selectedMonth]
   );
 
   function handleYearChange(y) {
     setSelectedYear(y);
-    setSelectedDate('');
-    if (y === 'All') {
+    if (y === 'All' && !selectedMonth.startsWith('__')) {
       setSelectedMonth('All');
-    } else if (
-      selectedMonth !== 'All' &&
-      !selectedMonth.startsWith('__') &&
-      !selectedMonth.startsWith(`${y}-`)
-    ) {
-      setSelectedMonth('All');
+    } else if (selectedMonth.startsWith('__')) {
+      setSelectedMonth(getCurrentMonthNum());
     }
   }
 
   function handleMonthChange(m) {
     setSelectedMonth(m);
-    setSelectedDate('');
     if (m.startsWith('__')) {
       setSelectedYear('All');
-    } else if (m !== 'All') {
-      setSelectedYear(m.slice(0, 4));
+    } else if (selectedYear === 'All' && m !== 'All') {
+      setSelectedYear(getCurrentYearKey());
     }
-  }
-
-  function handleDateChange(d) {
-    setSelectedDate(d);
-    if (d) {
-      setSelectedYear(d.slice(0, 4));
-      setSelectedMonth(d.slice(0, 7));
-    }
-  }
-
-  function resetCurrentMonth() {
-    setSelectedYear(getCurrentYearKey());
-    setSelectedMonth(getCurrentMonthKey());
-    setSelectedDate('');
   }
 
   const mapCenter = useMemo(() => {
@@ -579,14 +556,10 @@ export default function CitizenView({ user }) {
 
       <PeriodFilterBar
         years={periodOptions.years}
-        months={periodOptions.months}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
-        selectedDate={selectedDate}
         onChangeYear={handleYearChange}
         onChangeMonth={handleMonthChange}
-        onChangeDate={handleDateChange}
-        onResetCurrentMonth={resetCurrentMonth}
         beforeUnfinishedCount={beforeMonthsUnfinished.length}
         beforeAllCount={beforeMonthsAll.length}
         summary={{
@@ -603,7 +576,7 @@ export default function CitizenView({ user }) {
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
-              <strong>Solved Reports History:</strong> Showing cleaned reports for the selected Date / Month / Year with Before &amp; After photo proof.
+              <strong>Solved Reports History:</strong> Showing cleaned reports for the selected Year &amp; Month with Before &amp; After photo proof.
             </span>
           </div>
           <span className="font-bold shrink-0">{counts.Resolved} Solved</span>

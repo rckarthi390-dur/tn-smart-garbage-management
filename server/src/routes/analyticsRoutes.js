@@ -88,8 +88,19 @@ router.get('/summary', optionalAuth, (req, res) => {
 
   const matchesDateFilter = (r) => {
     const ds = toUtcDateStr(r.createdAt);
+    if (!ds) return false;
     if (dateParam) return ds === dateParam;
-    if (monthParam && monthParam !== 'All') return ds.startsWith(monthParam);
+    if (monthParam && monthParam !== 'All') {
+      if (/^\d{4}-\d{2}$/.test(monthParam)) {
+        return ds.startsWith(monthParam);
+      }
+      if (/^\d{2}$/.test(monthParam)) {
+        if (yearParam && yearParam !== 'All') {
+          return ds.startsWith(`${yearParam}-${monthParam}`);
+        }
+        return ds.slice(5, 7) === monthParam;
+      }
+    }
     if (yearParam && yearParam !== 'All') return ds.startsWith(`${yearParam}-`);
     return true;
   };

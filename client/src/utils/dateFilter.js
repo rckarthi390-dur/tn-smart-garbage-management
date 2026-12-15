@@ -1,9 +1,22 @@
 /**
- * Shared local date / month / year / month-end backlog filtering utilities
+ * Shared local Year / 12-Month / Before-Months filtering utilities
  * for Citizen, EO/SI, Sanitation Worker, District Admin, and State Super Admin.
  */
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const TWELVE_MONTHS = [
+  { value: '01', label: 'January' },
+  { value: '02', label: 'February' },
+  { value: '03', label: 'March' },
+  { value: '04', label: 'April' },
+  { value: '05', label: 'May' },
+  { value: '06', label: 'June' },
+  { value: '07', label: 'July' },
+  { value: '08', label: 'August' },
+  { value: '09', label: 'September' },
+  { value: '10', label: 'October' },
+  { value: '11', label: 'November' },
+  { value: '12', label: 'December' },
+];
 
 export function toLocalYmd(val) {
   if (!val) return '';
@@ -24,65 +37,46 @@ export function getCurrentMonthKey() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
+export function getCurrentMonthNum() {
+  return String(new Date().getMonth() + 1).padStart(2, '0');
+}
+
 export function getCurrentYearKey() {
   return String(new Date().getFullYear());
 }
 
-export function getPreviousMonthKey(monthKey = getCurrentMonthKey()) {
-  const [yStr, mStr] = String(monthKey).split('-');
-  const y = Number(yStr);
-  const m = Number(mStr);
-  if (!y || !m) return '';
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+export function getMonthNameByNum(num) {
+  const found = TWELVE_MONTHS.find((m) => m.value === String(num).padStart(2, '0'));
+  return found ? found.label : String(num || '');
 }
 
-export function formatMonthLabel(ym) {
-  if (!ym || ym === 'All') return 'All Months';
-  const [yStr, mStr] = String(ym).split('-');
-  const mIdx = Number(mStr) - 1;
-  if (mIdx >= 0 && mIdx < 12) {
-    return `${MONTH_NAMES[mIdx]} ${yStr}`;
+export function formatPeriodSummaryLabel(year = 'All', month = 'All') {
+  if (month === '__before_unfinished__') return 'Before Months Unfinished';
+  if (month === '__before_all__') return 'Before Months All Work';
+  if (month && month !== 'All') {
+    const mName = getMonthNameByNum(month);
+    return year && year !== 'All' ? `${mName} ${year}` : mName;
   }
-  return ym;
-}
-
-export function formatYmdLabel(ymd) {
-  if (!ymd) return '';
-  const [yStr, mStr, dStr] = String(ymd).split('-');
-  const mIdx = Number(mStr) - 1;
-  if (mIdx >= 0 && mIdx < 12 && dStr) {
-    return `${Number(dStr)} ${MONTH_NAMES[mIdx]} ${yStr}`;
-  }
-  return ymd;
+  if (year && year !== 'All') return `Year ${year}`;
+  return 'All Months';
 }
 
 export function buildPeriodOptions(reports = []) {
-  const currentMonth = getCurrentMonthKey();
   const currentYear = getCurrentYearKey();
-  const prevMonth = getPreviousMonthKey(currentMonth);
-
-  const monthSet = new Set([currentMonth]);
-  if (prevMonth) monthSet.add(prevMonth);
   const yearSet = new Set([currentYear]);
 
   for (const r of reports) {
     const ymd = toLocalYmd(r?.createdAt);
     if (!ymd) continue;
     yearSet.add(ymd.slice(0, 4));
-    monthSet.add(ymd.slice(0, 7));
   }
 
   return {
     years: Array.from(yearSet).sort((a, b) => b.localeCompare(a)),
-    months: Array.from(monthSet).sort((a, b) => b.localeCompare(a)),
   };
 }
 
-export function filterReportsByPeriod(reports = [], { year = 'All', month = 'All', date = '' } = {}) {
-  if (date) {
-    return reports.filter((r) => toLocalYmd(r.createdAt) === date);
-  }
+export function filterReportsByPeriod(reports = [], { year = 'All', month = 'All' } = {}) {
   if (month === '__before_unfinished__') {
     return getBeforeMonthsUnfinished(reports);
   }
@@ -90,7 +84,11 @@ export function filterReportsByPeriod(reports = [], { year = 'All', month = 'All
     return getBeforeMonthsReports(reports);
   }
   if (month && month !== 'All') {
-    return reports.filter((r) => toLocalYmd(r.createdAt).startsWith(month));
+    if (year && year !== 'All') {
+      const prefix = `${year}-${month}`;
+      return reports.filter((r) => toLocalYmd(r.createdAt).startsWith(prefix));
+    }
+    return reports.filter((r) => toLocalYmd(r.createdAt).slice(5, 7) === month);
   }
   if (year && year !== 'All') {
     return reports.filter((r) => toLocalYmd(r.createdAt).startsWith(`${year}-`));
