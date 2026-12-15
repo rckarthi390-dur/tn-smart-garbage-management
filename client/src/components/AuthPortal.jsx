@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  BarChart3,
   Building2,
   Camera,
   CheckCircle2,
+  ClipboardCheck,
   Globe,
   KeyRound,
   Lock,
@@ -11,8 +13,10 @@ import {
   MapPin,
   Navigation,
   ShieldCheck,
+  TrendingUp,
   Truck,
   UserCheck,
+  Wrench,
 } from 'lucide-react';
 import { apiFetch, setToken } from '../api';
 
@@ -25,7 +29,9 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#1f7a5c]',
     tierPill: 'bg-[#f6e8e3] text-[#9c4221]',
     iconColor: 'text-[#1f7a5c] bg-[#eaf5f0] border-[#cce6db]',
+    avatar: '/portal/role-citizen.jpg',
     icon: Camera,
+    desktopBadges: [MapPin, Camera],
   },
   {
     demoKey: 'eo_chinnalapatti',
@@ -35,7 +41,9 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#c85a32]',
     tierPill: 'bg-[#f6ece3] text-[#9c4221]',
     iconColor: 'text-[#c85a32] bg-[#fbf1ec] border-[#f0d8cc]',
+    avatar: '/portal/role-eo.jpg',
     icon: UserCheck,
+    desktopBadges: [UserCheck, BarChart3],
   },
   {
     demoKey: 'si_dindigul_central',
@@ -45,7 +53,9 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#0369a1]',
     tierPill: 'bg-[#e8f2f8] text-[#075985]',
     iconColor: 'text-[#0369a1] bg-[#eff7fc] border-[#cce4f2]',
+    avatar: '/portal/role-si.jpg',
     icon: ShieldCheck,
+    desktopBadges: [ShieldCheck, ClipboardCheck],
   },
   {
     demoKey: 'worker_dindigul',
@@ -55,7 +65,9 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#b45309]',
     tierPill: 'bg-[#f8efe3] text-[#92400e]',
     iconColor: 'text-[#b45309] bg-[#fdf6ec] border-[#f3dfc4]',
+    avatar: '/portal/role-worker.jpg',
     icon: Truck,
+    desktopBadges: [Navigation, Wrench],
   },
   {
     demoKey: 'district_dindigul',
@@ -65,7 +77,9 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#3f3f46]',
     tierPill: 'bg-[#f1efe9] text-[#3f3f46]',
     iconColor: 'text-[#3f3f46] bg-[#f4f3ef] border-[#e2dfd7]',
+    avatar: '/portal/role-district.jpg',
     icon: Building2,
+    desktopBadges: [Building2, TrendingUp],
   },
   {
     demoKey: 'state_admin',
@@ -75,7 +89,9 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#194532]',
     tierPill: 'bg-[#e7f1ec] text-[#194532]',
     iconColor: 'text-[#194532] bg-[#edf5f1] border-[#cde0d6]',
+    avatar: '/portal/role-state.jpg',
     icon: Globe,
+    desktopBadges: [Globe, ShieldCheck],
   },
 ];
 
@@ -230,9 +246,14 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
       <header className="sticky top-0 z-30 pt-3 px-3 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto bg-white/95 backdrop-blur-md rounded-2xl border border-[#e6dfd3] shadow-sm px-3.5 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#194532] text-white flex items-center justify-center shrink-0 shadow-sm">
+            <div className="w-10 h-10 rounded-xl bg-[#194532] text-white flex lg:hidden items-center justify-center shrink-0 shadow-sm">
               <MapPin className="w-4 h-4 text-emerald-200" />
             </div>
+            <img
+              src="/portal/tn-emblem.jpg"
+              alt="Tamil Nadu Civic Emblem"
+              className="hidden lg:block w-11 h-11 rounded-full object-cover border border-[#e6dfd3] bg-white shrink-0 shadow-sm"
+            />
             <div className="min-w-0">
               <div className="font-display font-extrabold text-sm sm:text-base tracking-tight text-[#1a1917] truncate">
                 TN CleanSmart Portal
@@ -266,20 +287,21 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
 
       {/* Main Portal Stage */}
       <main className="flex-1">
-        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 lg:py-10">
-          {/* Status Badge Pill */}
-          <div className="mb-3.5 sm:mb-5 portal-enter">
+        <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 lg:py-8">
+          {/* Status Badge Pill (Mobile / Tablet) */}
+          <div className="mb-3.5 sm:mb-5 lg:hidden portal-enter">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#e6dfd3] text-[11px] font-semibold text-[#3f3a33] shadow-sm">
               <span className="w-2 h-2 rounded-full bg-[#c85a32] shrink-0" />
               <span>Zero-Sensor Public Sanitation Platform • Tamil Nadu</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-7 items-start">
             {/* Left Column: Hero Card + Desktop Dispatch Pipeline */}
             <div className="lg:col-span-5 space-y-4 lg:space-y-5 portal-enter">
-              <div className="bg-white rounded-2xl border border-[#e6dfd3] p-5 sm:p-6 shadow-sm space-y-4">
-                <h1 className="font-display text-[22px] sm:text-3xl lg:text-[34px] font-extrabold text-[#181715] tracking-tight leading-[1.18]">
+              {/* Mobile / Tablet Hero Card (unchanged) */}
+              <div className="lg:hidden bg-white rounded-2xl border border-[#e6dfd3] p-5 sm:p-6 shadow-sm space-y-4">
+                <h1 className="font-display text-[22px] sm:text-3xl font-extrabold text-[#181715] tracking-tight leading-[1.18]">
                   Report garbage anywhere in Tamil Nadu.
                 </h1>
 
@@ -291,26 +313,42 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   </p>
                   <TamilNaduSanitationEmblem />
                 </div>
+              </div>
 
-                {/* Desktop-only quick actions */}
-                <div className="hidden lg:flex flex-wrap items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={onGuestCitizen}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#194532] hover:bg-[#133627] active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition"
-                  >
-                    <Camera className="w-4 h-4 text-emerald-200" />
-                    Report Garbage as Citizen
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAuthTab('credentials')}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#ddd5c7] text-[#2a2723] text-sm font-semibold transition"
-                  >
-                    <Lock className="w-4 h-4 text-[#666057]" />
-                    Officer Email Login
-                  </button>
+              {/* Desktop / Windows Hero Card with Botanical Peacock Artwork */}
+              <div className="hidden lg:flex bg-white rounded-2xl border border-[#e6dfd3] shadow-sm overflow-hidden min-h-[296px] items-stretch">
+                <div className="flex-1 p-6 xl:p-7 pr-2 flex flex-col justify-center gap-5 min-w-0 z-10">
+                  <h1 className="font-display text-[30px] xl:text-[34px] font-extrabold text-[#181715] tracking-tight leading-[1.14]">
+                    Report garbage anywhere in Tamil Nadu.
+                  </h1>
+
+                  <div className="flex flex-col gap-2.5 max-w-[260px]">
+                    <button
+                      type="button"
+                      onClick={onGuestCitizen}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#194532] hover:bg-[#133627] active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition"
+                    >
+                      <Camera className="w-4 h-4 text-emerald-200 shrink-0" />
+                      <span>Report Garbage as Citizen</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthTab('credentials')}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#ddd5c7] text-[#2a2723] text-sm font-semibold transition"
+                    >
+                      <Lock className="w-4 h-4 text-[#666057] shrink-0" />
+                      <span>Officer Email Login</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="w-[46%] shrink-0 bg-white relative overflow-hidden flex items-end justify-end">
+                  <img
+                    src="/portal/peacock-hero.jpg"
+                    alt="Tamil Nadu Botanical Peacock Illustration"
+                    className="w-full h-full object-cover object-left-bottom select-none pointer-events-none"
+                  />
                 </div>
               </div>
 
@@ -406,9 +444,10 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   )}
 
                   {authTab === 'demo' ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-4">
                       {PRIMARY_DEMO_ROLES.map((item) => {
                         const Icon = item.icon;
+                        const [BadgeOne, BadgeTwo] = item.desktopBadges;
                         const isBusy = loadingKey === item.demoKey;
                         return (
                           <button
@@ -418,7 +457,8 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                             onClick={() => handleDemoLogin(item.demoKey)}
                             className={`group text-left p-4 rounded-xl bg-white border border-[#e6dfd3] border-l-4 ${item.accentBorder} hover:-translate-y-0.5 hover:border-[#d4cab8] hover:shadow-md active:translate-y-0 disabled:opacity-60 transition-all duration-150 flex flex-col justify-between gap-3`}
                           >
-                            <div className="flex items-start justify-between gap-2">
+                            {/* Mobile / Tablet Role Card Header */}
+                            <div className="flex lg:hidden items-start justify-between gap-2">
                               <div className={`p-2 rounded-lg border ${item.iconColor}`}>
                                 <Icon className="w-4 h-4" />
                               </div>
@@ -429,7 +469,8 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                               </span>
                             </div>
 
-                            <div>
+                            {/* Mobile / Tablet Role Card Body */}
+                            <div className="lg:hidden">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-bold text-sm text-[#1a1917] group-hover:text-[#194532] transition-colors">
                                   {isBusy ? 'Signing in...' : item.title}
@@ -439,6 +480,47 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                               <p className="text-xs text-[#666057] mt-1 leading-relaxed">
                                 {item.subtitle}
                               </p>
+                            </div>
+
+                            {/* Desktop / Windows Role Card Top Row (Avatar + Tier Pill) */}
+                            <div className="hidden lg:flex items-start justify-between gap-2 w-full">
+                              <img
+                                src={item.avatar}
+                                alt={item.title}
+                                className="w-14 h-14 rounded-xl object-cover bg-white shrink-0"
+                              />
+                              <span
+                                className={`text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${item.tierPill}`}
+                              >
+                                {item.tier}
+                              </span>
+                            </div>
+
+                            {/* Desktop / Windows Role Card Bottom Row (Title + Subtitle | Mini-Icons + Access Role Button) */}
+                            <div className="hidden lg:flex items-end justify-between gap-3 w-full">
+                              <div className="min-w-0 flex-1">
+                                <div className="font-bold text-sm text-[#1a1917] group-hover:text-[#194532] transition-colors leading-snug">
+                                  {isBusy ? 'Signing in...' : item.title}
+                                </div>
+                                <p className="text-[11px] text-[#666057] mt-1 leading-relaxed line-clamp-2">
+                                  {item.subtitle}
+                                </p>
+                              </div>
+
+                              <div className="flex flex-col items-end gap-2 shrink-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className={`w-7 h-7 rounded-lg border flex items-center justify-center ${item.iconColor}`}>
+                                    <BadgeOne className="w-3.5 h-3.5" />
+                                  </span>
+                                  <span className="w-7 h-7 rounded-lg border border-[#e6dfd3] bg-[#faf7f2] text-[#4b3425] flex items-center justify-center">
+                                    <BadgeTwo className="w-3.5 h-3.5" />
+                                  </span>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#194532] group-hover:bg-[#133627] text-white text-[11px] font-semibold shadow-sm transition-colors whitespace-nowrap">
+                                  <span>{isBusy ? 'Opening...' : 'Access Role'}</span>
+                                  <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                                </span>
+                              </div>
                             </div>
                           </button>
                         );
