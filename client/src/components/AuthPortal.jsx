@@ -245,7 +245,17 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
       {/* Plain Top-Fixed Navbar */}
       <header className="sticky top-0 z-30 w-full bg-white border-b border-[#e6dfd3]">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              setAuthTab('demo');
+              setError('');
+              window.location.hash = '#/';
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            title="Main Page"
+            className="flex items-center gap-3 min-w-0 text-left hover:opacity-85 transition cursor-pointer"
+          >
             <img
               src="/portal/tn-emblem.webp"
               alt="Tamil Nadu Civic Emblem"
@@ -263,7 +273,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 Tamil Nadu Municipal &amp; Panchayat Administration
               </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <button
@@ -316,8 +326,8 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                 </div>
               </div>
 
-              {/* Desktop / Windows Hero Card with Botanical Peacock Artwork */}
-              <div className="hidden lg:flex bg-white rounded-2xl border border-[#e6dfd3] shadow-sm overflow-hidden min-h-[296px] items-stretch">
+              {/* Desktop / Windows Hero Card with State of Tamil Nadu Illustration */}
+              <div className="hidden lg:flex bg-white rounded-2xl border border-[#e6dfd3] shadow-sm overflow-hidden min-h-[320px] items-stretch">
                 <div className="flex-1 p-6 xl:p-7 pr-2 flex flex-col justify-center gap-5 min-w-0 z-10">
                   <h1 className="font-display text-[30px] xl:text-[34px] font-extrabold text-[#181715] tracking-tight leading-[1.14]">
                     Report garbage anywhere in Tamil Nadu.
@@ -344,15 +354,15 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                   </div>
                 </div>
 
-                <div className="w-[46%] shrink-0 bg-white relative overflow-hidden flex items-end justify-end">
+                <div className="w-[48%] shrink-0 bg-white relative overflow-hidden flex items-center justify-center p-2">
                   <img
-                    src="/portal/peacock-hero.webp"
-                    alt="Tamil Nadu Botanical Peacock Illustration"
-                    width={480}
-                    height={480}
+                    src="/portal/tn-hero-map.webp"
+                    alt="State of Tamil Nadu Map Illustration"
+                    width={441}
+                    height={616}
                     decoding="sync"
                     fetchPriority="high"
-                    className="w-full h-full object-cover object-left-bottom mix-blend-multiply select-none pointer-events-none"
+                    className="w-full h-full max-h-[305px] object-contain mix-blend-multiply select-none pointer-events-none"
                   />
                 </div>
               </div>
@@ -585,7 +595,7 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                           className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-semibold transition"
                         >
                           <KeyRound className="w-4 h-4 text-[#f3dfc4]" />
-                          {loadingKey === 'manual' ? 'Signing In...' : 'Sign In to Console'}
+                          {loadingKey === 'manual' ? 'Signing In...' : 'Sign In'}
                         </button>
                         <button
                           type="button"

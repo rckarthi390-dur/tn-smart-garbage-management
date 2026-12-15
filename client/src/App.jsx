@@ -129,7 +129,12 @@ export default function App() {
     <div className="min-h-screen bg-[#f4efe6] text-[#1c1b18] flex flex-col overflow-x-clip">
       <header className="sticky top-0 z-30 w-full bg-white border-b border-[#e6dfd3]">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Go to Main Page"
+            className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-85 transition cursor-pointer"
+          >
             <img
               src="/portal/tn-emblem.webp"
               alt="Tamil Nadu Civic Emblem"
@@ -146,7 +151,7 @@ export default function App() {
                 Tamil Nadu Municipal &amp; Panchayat Sanitation
               </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#faf7f2] border border-[#e6dfd3] text-xs">
