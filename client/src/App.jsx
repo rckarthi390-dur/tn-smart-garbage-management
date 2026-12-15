@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { LogOut, MapPin, ShieldCheck, UserCircle2 } from 'lucide-react';
-import { apiFetch, getToken, setToken } from './api';
-import AuthPortal from './components/AuthPortal';
-import OfficerDashboard from './components/OfficerDashboard';
-import WorkerView from './components/WorkerView';
-import CitizenView from './components/CitizenView';
+import { apiFetch, getToken, setToken, warmBackend } from './api';
+
+const AuthPortal = lazy(() => import('./components/AuthPortal'));
+const OfficerDashboard = lazy(() => import('./components/OfficerDashboard'));
+const WorkerView = lazy(() => import('./components/WorkerView'));
+const CitizenView = lazy(() => import('./components/CitizenView'));
 
 const USER_CACHE_KEY = 'tn_clean_user_cache';
 
@@ -25,9 +26,14 @@ export default function App() {
       return null;
     }
   });
-  const [booting, setBooting] = useState(true);
+  const [booting, setBooting] = useState(() => {
+    const initialRoute = getHashRoute();
+    if (initialRoute !== 'app') return false;
+    return !user && Boolean(getToken());
+  });
 
   useEffect(() => {
+    warmBackend();
     const token = getToken();
     if (!token) {
       sessionStorage.removeItem(USER_CACHE_KEY);
@@ -35,6 +41,11 @@ export default function App() {
       if (getHashRoute() === 'app') {
         window.location.hash = '#/';
       }
+      setBooting(false);
+      return;
+    }
+
+    if (getHashRoute() !== 'app') {
       setBooting(false);
       return;
     }
@@ -102,10 +113,18 @@ export default function App() {
 
   if (route === 'login' || (route === 'app' && !user)) {
     return (
-      <AuthPortal
-        onLogin={handleLoginSuccess}
-        onGuestCitizen={handleGuestCitizen}
-      />
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#f4efe6] text-[#4b3425] text-sm font-medium">
+            Loading TN CleanSmart Portal...
+          </div>
+        }
+      >
+        <AuthPortal
+          onLogin={handleLoginSuccess}
+          onGuestCitizen={handleGuestCitizen}
+        />
+      </Suspense>
     );
   }
 
@@ -163,13 +182,21 @@ export default function App() {
       </header>
 
       <main className="flex-1">
-        {isOfficer ? (
-          <OfficerDashboard user={user} />
-        ) : isWorker ? (
-          <WorkerView user={user} />
-        ) : (
-          <CitizenView user={isGuest ? null : user} />
-        )}
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 py-10 text-center text-xs font-medium text-[#666057]">
+              Loading dashboard...
+            </div>
+          }
+        >
+          {isOfficer ? (
+            <OfficerDashboard user={user} />
+          ) : isWorker ? (
+            <WorkerView user={user} />
+          ) : (
+            <CitizenView user={isGuest ? null : user} />
+          )}
+        </Suspense>
       </main>
     </div>
   );

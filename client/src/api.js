@@ -53,3 +53,27 @@ export async function apiFetch(path, options = {}) {
   }
   return data;
 }
+
+const memoryGetCache = new Map();
+
+/**
+ * Cache immutable/geo metadata in memory so switching filters or tabs never re-downloads it.
+ */
+export function cachedGetOnce(path) {
+  if (memoryGetCache.has(path)) {
+    return memoryGetCache.get(path);
+  }
+  const p = apiFetch(path, { cache: 'default' }).catch((err) => {
+    memoryGetCache.delete(path);
+    throw err;
+  });
+  memoryGetCache.set(path, p);
+  return p;
+}
+
+let warmed = false;
+export function warmBackend() {
+  if (warmed) return;
+  warmed = true;
+  fetch(`${API_BASE}/api/health`).catch(() => {});
+}

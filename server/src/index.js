@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const zlib = require('zlib');
 
 const { seedDatabase } = require('./seed');
 const authRoutes = require('./routes/authRoutes');
@@ -16,7 +17,35 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+// Built-in gzip compression for API JSON payloads (> 1KB) to speed up mobile loading
+app.use((req, res, next) => {
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!accept.includes('gzip')) return next();
+  const origJson = res.json.bind(res);
+  res.json = (body) => {
+    const raw = JSON.stringify(body);
+    if (raw.length < 1024) return origJson(body);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    zlib.gzip(Buffer.from(raw, 'utf8'), (err, compressed) => {
+      if (err) {
+        res.removeHeader('Content-Encoding');
+        return origJson(body);
+      }
+      res.end(compressed);
+    });
+  };
+  next();
+});
+
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, '..', 'uploads'), {
+    maxAge: '7d',
+    etag: true,
+  })
+);
 
 app.get('/api/health', (req, res) => {
   res.json({

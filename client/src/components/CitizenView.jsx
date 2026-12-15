@@ -17,17 +17,25 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { apiFetch, assetUrl, getGuestToken } from '../api';
+import { apiFetch, assetUrl, cachedGetOnce, getGuestToken } from '../api';
 import {
   formatDateTime,
   registerNotificationWorker,
   requestMobileNotificationPermission,
   sendMobileNotification,
 } from '../utils/notify';
+import {
+  buildPeriodOptions,
+  filterReportsByPeriod,
+  getBeforeMonthsUnfinished,
+  getCurrentMonthKey,
+  getCurrentYearKey,
+} from '../utils/dateFilter';
 import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
 import ReportModal from './ReportModal';
 import TicketModal from './TicketModal';
+import PeriodFilterBar from './PeriodFilterBar';
 
 const STATUS_BADGE = {
   Pending: 'bg-red-100 text-red-800 border-red-200',
@@ -103,6 +111,9 @@ export default function CitizenView({ user }) {
   const [publicReports, setPublicReports] = useState([]);
   const [districts, setDistricts] = useState([]);
   const [selectedDistrict, setSelectedDistrict] = useState('All');
+  const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
+  const [selectedDate, setSelectedDate] = useState('');
   const [zonesGeoJson, setZonesGeoJson] = useState(null);
 
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -205,17 +216,17 @@ export default function CitizenView({ user }) {
         const guestToken = getGuestToken();
         const distQuery =
           selectedDistrict !== 'All' ? `&district=${encodeURIComponent(selectedDistrict)}` : '';
-        const [mineRes, pubRes, distRes, zoneRes] = await Promise.all([
+        const [mineRes, pubRes, distRes] = await Promise.all([
           apiFetch(`/api/reports?scope=mine&guestToken=${encodeURIComponent(guestToken)}`),
-          apiFetch(`/api/reports?scope=public${distQuery}`),
-          apiFetch('/api/geo/districts'),
-          apiFetch(`/api/geo/zones?district=${encodeURIComponent(selectedDistrict)}`),
+          !silent || activeFilter === 'map'
+            ? apiFetch(`/api/reports?scope=public${distQuery}`)
+            : Promise.resolve(null),
+          cachedGetOnce('/api/geo/districts'),
         ]);
         const mine = mineRes.reports || [];
         setMyReports(mine);
-        setPublicReports(pubRes.reports || []);
+        if (pubRes) setPublicReports(pubRes.reports || []);
         setDistricts(distRes.districts || []);
-        setZonesGeoJson(zoneRes);
         detectStatusUpdates(mine);
       } catch (err) {
         console.error(err);
@@ -223,7 +234,7 @@ export default function CitizenView({ user }) {
         if (!silent) setLoading(false);
       }
     },
-    [selectedDistrict, detectStatusUpdates]
+    [selectedDistrict, activeFilter, detectStatusUpdates]
   );
 
   useEffect(() => {
@@ -266,19 +277,77 @@ export default function CitizenView({ user }) {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  const periodOptions = useMemo(() => buildPeriodOptions(myReports), [myReports]);
+
+  const periodReports = useMemo(
+    () =>
+      filterReportsByPeriod(myReports, {
+        year: selectedYear,
+        month: selectedMonth,
+        date: selectedDate,
+      }),
+    [myReports, selectedYear, selectedMonth, selectedDate]
+  );
+
+  const backlogReports = useMemo(() => getBeforeMonthsUnfinished(myReports), [myReports]);
+
   const counts = useMemo(() => {
     return {
-      All: myReports.length,
-      Pending: myReports.filter((r) => r.status === 'Pending').length,
-      Assigned: myReports.filter((r) => r.status === 'Assigned').length,
-      Resolved: myReports.filter((r) => r.status === 'Resolved').length,
+      All: periodReports.length,
+      Pending: periodReports.filter((r) => r.status === 'Pending').length,
+      Assigned: periodReports.filter((r) => r.status === 'Assigned').length,
+      Resolved: periodReports.filter((r) => r.status === 'Resolved').length,
+      Backlog: backlogReports.length,
     };
-  }, [myReports]);
+  }, [periodReports, backlogReports]);
 
   const filteredReports = useMemo(() => {
-    if (activeFilter === 'All' || activeFilter === 'map') return myReports;
-    return myReports.filter((r) => r.status === activeFilter);
-  }, [myReports, activeFilter]);
+    if (activeFilter === 'backlog') return backlogReports;
+    if (activeFilter === 'All' || activeFilter === 'map') return periodReports;
+    return periodReports.filter((r) => r.status === activeFilter);
+  }, [periodReports, backlogReports, activeFilter]);
+
+  const mapPublicReports = useMemo(
+    () =>
+      filterReportsByPeriod(publicReports, {
+        year: selectedYear,
+        month: selectedMonth,
+        date: selectedDate,
+      }),
+    [publicReports, selectedYear, selectedMonth, selectedDate]
+  );
+
+  function handleYearChange(y) {
+    setSelectedYear(y);
+    setSelectedDate('');
+    if (y === 'All') {
+      setSelectedMonth('All');
+    } else if (selectedMonth !== 'All' && !selectedMonth.startsWith(`${y}-`)) {
+      setSelectedMonth('All');
+    }
+  }
+
+  function handleMonthChange(m) {
+    setSelectedMonth(m);
+    setSelectedDate('');
+    if (m !== 'All') {
+      setSelectedYear(m.slice(0, 4));
+    }
+  }
+
+  function handleDateChange(d) {
+    setSelectedDate(d);
+    if (d) {
+      setSelectedYear(d.slice(0, 4));
+      setSelectedMonth(d.slice(0, 7));
+    }
+  }
+
+  function resetCurrentMonth() {
+    setSelectedYear(getCurrentYearKey());
+    setSelectedMonth(getCurrentMonthKey());
+    setSelectedDate('');
+  }
 
   const mapCenter = useMemo(() => {
     if (selectedDistrict !== 'All') {
@@ -410,8 +479,22 @@ export default function CitizenView({ user }) {
             }`}
           >
             <MapIcon className="w-3.5 h-3.5" />
-            Tamil Nadu Map ({publicReports.length})
+            Tamil Nadu Map ({mapPublicReports.length})
           </button>
+
+          {counts.Backlog > 0 && (
+            <button
+              onClick={() => setActiveFilter('backlog')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                activeFilter === 'backlog'
+                  ? 'bg-[#c85a32] text-white border-[#c85a32] shadow-sm'
+                  : 'bg-[#fbf1ec] text-[#9c4221] border-[#f0d8cc] hover:bg-[#f6e4da]'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              Before Months Unfinished ({counts.Backlog})
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
@@ -502,25 +585,51 @@ export default function CitizenView({ user }) {
         </div>
       </div>
 
+      <PeriodFilterBar
+        years={periodOptions.years}
+        months={periodOptions.months}
+        selectedYear={selectedYear}
+        selectedMonth={selectedMonth}
+        selectedDate={selectedDate}
+        onChangeYear={handleYearChange}
+        onChangeMonth={handleMonthChange}
+        onChangeDate={handleDateChange}
+        onResetCurrentMonth={resetCurrentMonth}
+        summary={{
+          total: counts.All,
+          pending: counts.Pending,
+          assigned: counts.Assigned,
+          resolved: counts.Resolved,
+        }}
+      />
+
       {/* Solved History Info Banner */}
       {activeFilter === 'Resolved' && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 flex items-center justify-between gap-3 text-xs text-emerald-900">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
-              <strong>Solved Reports History:</strong> These garbage reports have been cleaned and verified
-              with Before &amp; After photo proof.
+              <strong>Solved Reports History:</strong> Showing cleaned reports for the selected Date / Month / Year with Before &amp; After photo proof.
             </span>
           </div>
           <span className="font-bold shrink-0">{counts.Resolved} Solved</span>
         </div>
       )}
 
+      {activeFilter === 'backlog' && (
+        <div className="rounded-2xl bg-[#fbf1ec] border border-[#f0d8cc] px-4 py-3 flex items-center justify-between gap-3 text-xs text-[#7c3217]">
+          <span>
+            <strong>Before Months Unfinished:</strong> Reports from earlier months that are still Pending or Assigned.
+          </span>
+          <span className="font-bold shrink-0">{counts.Backlog} Pending/Assigned</span>
+        </div>
+      )}
+
       {/* Filtered Reports Grid or Tamil Nadu Live Map */}
       {activeFilter === 'map' ? (
         <TamilNaduMap
-          reports={publicReports}
-          zonesGeoJson={zonesGeoJson}
+          reports={mapPublicReports}
+          zonesGeoJson={null}
           showZones={false}
           center={mapCenter}
           selectedDistrict={selectedDistrict}
@@ -552,6 +661,8 @@ export default function CitizenView({ user }) {
                   <img
                     src={assetUrl(r.beforePhotoUrl)}
                     alt="Before"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                   <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-semibold">
@@ -563,6 +674,8 @@ export default function CitizenView({ user }) {
                     <img
                       src={assetUrl(r.afterPhotoUrl)}
                       alt="After"
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                     <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-700/95 text-white text-[10px] font-semibold">

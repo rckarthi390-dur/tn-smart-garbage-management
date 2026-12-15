@@ -7,6 +7,7 @@ const { detectLocationAndZone, distanceMeters } = require('../services/geoServic
 const router = express.Router();
 
 router.get('/districts', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   res.json({
     stateCenter: { lat: 11.1271, lng: 78.6569, zoom: 7 },
     districts: TN_DISTRICTS,
@@ -14,11 +15,13 @@ router.get('/districts', (req, res) => {
 });
 
 router.get('/zones', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=1800');
   const { district, zoneId } = req.query;
   res.json(getZonesFeatureCollection(district, zoneId));
 });
 
 router.get('/dindigul-panchayats', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   const totalPanchayats = DINDIGUL_BLOCKS.reduce((sum, b) => sum + b.panchayats.length, 0);
   res.json({
     district: 'Dindigul',

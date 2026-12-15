@@ -85,6 +85,11 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_reports_district ON reports(district);
   CREATE INDEX IF NOT EXISTS idx_reports_zone ON reports(zoneId);
   CREATE INDEX IF NOT EXISTS idx_reports_coords ON reports(lat, lng);
+  CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(createdAt);
+  CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports(reportedByUserId);
+  CREATE INDEX IF NOT EXISTS idx_reports_guest ON reports(guestToken);
+  CREATE INDEX IF NOT EXISTS idx_reports_worker ON reports(assignedWorkerId);
+  CREATE INDEX IF NOT EXISTS idx_reports_officer ON reports(assignedOfficerId);
   CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(recipientUserId, isRead);
 `);
 

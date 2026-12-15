@@ -23,6 +23,7 @@ function toUtcDateStr(val) {
 router.get('/summary', optionalAuth, (req, res) => {
   const districtParam = req.query.district;
   const zoneDistrictParam = req.query.zoneDistrict;
+  const yearParam = req.query.year; // e.g. '2026'
   const monthParam = req.query.month; // e.g. '2026-11'
   const dateParam = req.query.date; // e.g. '2026-11-14'
 
@@ -89,6 +90,7 @@ router.get('/summary', optionalAuth, (req, res) => {
     const ds = toUtcDateStr(r.createdAt);
     if (dateParam) return ds === dateParam;
     if (monthParam && monthParam !== 'All') return ds.startsWith(monthParam);
+    if (yearParam && yearParam !== 'All') return ds.startsWith(`${yearParam}-`);
     return true;
   };
 

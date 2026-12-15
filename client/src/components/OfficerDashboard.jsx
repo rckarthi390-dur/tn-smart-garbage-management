@@ -24,13 +24,22 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { apiFetch, assetUrl } from '../api';
+import { apiFetch, assetUrl, cachedGetOnce } from '../api';
 import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
+import {
+  buildPeriodOptions,
+  filterReportsByPeriod,
+  getBeforeMonthsReports,
+  getBeforeMonthsUnfinished,
+  getCurrentMonthKey,
+  getCurrentYearKey,
+} from '../utils/dateFilter';
 import { getHashModal, getHashTab, popModalHash, pushModalHash } from '../utils/history';
 import TamilNaduMap from './TamilNaduMap';
 import TicketModal from './TicketModal';
 import ResolveModal from './ResolveModal';
 import SearchableZoneSelect from './SearchableZoneSelect';
+import PeriodFilterBar from './PeriodFilterBar';
 
 const STATUS_BADGE = {
   Pending: 'bg-red-100 text-red-800 border-red-200',
@@ -60,7 +69,12 @@ export default function OfficerDashboard({ user }) {
   const [zoneAccountabilityDistrict, setZoneAccountabilityDistrict] = useState(
     isStateAdmin ? 'All' : user.district || 'Dindigul'
   );
-  const [analyticsMonth, setAnalyticsMonth] = useState('All');
+  const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey);
+  const [selectedDate, setSelectedDate] = useState('');
+  const [queueSubFilter, setQueueSubFilter] = useState('All'); // 'All' | 'Pending' | 'Assigned'
+  const [backlogMode, setBacklogMode] = useState('unfinished'); // 'unfinished' | 'all'
+  const [analyticsMonth, setAnalyticsMonth] = useState(getCurrentMonthKey);
   const [analyticsDate, setAnalyticsDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [activeTab, setActiveTabState] = useState(getInitialOfficerTab);
@@ -268,16 +282,19 @@ export default function OfficerDashboard({ user }) {
         : isZoneOfficer && user.zoneId
         ? `&zoneId=${encodeURIComponent(user.zoneId)}`
         : '';
-      const monthQuery = analyticsMonth && analyticsMonth !== 'All' ? `&month=${encodeURIComponent(analyticsMonth)}` : '';
-      const dateQuery = analyticsDate ? `&date=${encodeURIComponent(analyticsDate)}` : '';
+      const yearQuery = selectedYear && selectedYear !== 'All' ? `&year=${encodeURIComponent(selectedYear)}` : '';
+      const effMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
+      const effDate = selectedDate || analyticsDate;
+      const monthQuery = effMonth && effMonth !== 'All' ? `&month=${encodeURIComponent(effMonth)}` : '';
+      const dateQuery = effDate ? `&date=${encodeURIComponent(effDate)}` : '';
       const zoneDistQuery =
         zoneAccountabilityDistrict && zoneAccountabilityDistrict !== 'All'
           ? `&zoneDistrict=${encodeURIComponent(zoneAccountabilityDistrict)}`
           : '';
 
       const calls = [
-        apiFetch('/api/geo/districts'),
-        apiFetch(
+        cachedGetOnce('/api/geo/districts'),
+        cachedGetOnce(
           `/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}${mapZoneQuery}`
         ),
         apiFetch(`/api/reports?x=1${distQuery}${statusQuery}${eoZoneQuery}`),
@@ -291,7 +308,7 @@ export default function OfficerDashboard({ user }) {
           }`
         ),
         apiFetch(
-          `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
+          `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
         ),
         isStateAdmin || isDistrictAdmin
           ? apiFetch('/api/reports/district-admins').catch(() => ({ districtAdmins: [] }))
@@ -315,7 +332,7 @@ export default function OfficerDashboard({ user }) {
         (isDistrictAdmin && String(selectedDistrict || '').toLowerCase() === 'dindigul') ||
         (isStateAdmin && selectedDistrict === 'Dindigul') ||
         isDindigulZoneOfficer
-          ? apiFetch('/api/geo/dindigul-panchayats').catch(() => ({ blocks: [], taluks: [] }))
+          ? cachedGetOnce('/api/geo/dindigul-panchayats').catch(() => ({ blocks: [], taluks: [] }))
           : Promise.resolve({ blocks: [], taluks: [] }),
       ];
 
@@ -385,7 +402,35 @@ export default function OfficerDashboard({ user }) {
 
   useEffect(() => {
     loadAll();
-  }, [selectedDistrict, stateZoneFilter, statusFilter, user.id, analyticsMonth, analyticsDate, zoneAccountabilityDistrict, eoSelectedZoneId]);
+  }, [selectedDistrict, stateZoneFilter, statusFilter, user.id, eoSelectedZoneId]);
+
+  useEffect(() => {
+    const activeStateDglZone =
+      isStateAdmin && selectedDistrict === 'Dindigul' && stateZoneFilter && stateZoneFilter !== 'All'
+        ? stateZoneFilter
+        : '';
+    const eoZoneQuery =
+      isDindigulZoneOfficer && eoSelectedZoneId
+        ? `&zoneId=${encodeURIComponent(eoSelectedZoneId)}`
+        : activeStateDglZone
+        ? `&zoneId=${encodeURIComponent(activeStateDglZone)}`
+        : '';
+    const yearQuery = selectedYear && selectedYear !== 'All' ? `&year=${encodeURIComponent(selectedYear)}` : '';
+    const effMonth = selectedMonth && selectedMonth !== 'All' ? selectedMonth : analyticsMonth;
+    const effDate = selectedDate || analyticsDate;
+    const monthQuery = effMonth && effMonth !== 'All' ? `&month=${encodeURIComponent(effMonth)}` : '';
+    const dateQuery = effDate ? `&date=${encodeURIComponent(effDate)}` : '';
+    const zoneDistQuery =
+      zoneAccountabilityDistrict && zoneAccountabilityDistrict !== 'All'
+        ? `&zoneDistrict=${encodeURIComponent(zoneAccountabilityDistrict)}`
+        : '';
+
+    apiFetch(
+      `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${dateQuery}${eoZoneQuery}`
+    )
+      .then((anaRes) => setAnalytics(anaRes))
+      .catch(() => {});
+  }, [selectedYear, selectedMonth, selectedDate, analyticsMonth, analyticsDate, zoneAccountabilityDistrict]);
 
   useEffect(() => {
     if (activeTab === 'zone-officers' && (isDistrictAdmin || isStateAdmin)) {
@@ -1045,24 +1090,94 @@ export default function OfficerDashboard({ user }) {
 
   const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
 
-  const activeReports = useMemo(
-    () => reports.filter((r) => r.status !== 'Resolved'),
-    [reports]
-  );
-  const resolvedReports = useMemo(
-    () => reports.filter((r) => r.status === 'Resolved'),
-    [reports]
+  const periodOptions = useMemo(() => buildPeriodOptions(reports), [reports]);
+
+  const periodReports = useMemo(
+    () =>
+      filterReportsByPeriod(reports, {
+        year: selectedYear,
+        month: selectedMonth,
+        date: selectedDate,
+      }),
+    [reports, selectedYear, selectedMonth, selectedDate]
   );
 
-  const fallbackResolvedCount = reports.filter((r) => r.status === 'Resolved').length;
-  const totals = analytics?.totals || {
-    total: reports.length,
-    pending: reports.filter((r) => r.status === 'Pending').length,
-    assigned: reports.filter((r) => r.status === 'Assigned').length,
-    resolved: fallbackResolvedCount,
-    resolutionRate:
-      reports.length > 0 ? Math.round((fallbackResolvedCount / reports.length) * 100) : 0,
-    avgResolutionHours: 0,
+  const beforeMonthsAll = useMemo(() => getBeforeMonthsReports(reports), [reports]);
+  const beforeMonthsUnfinished = useMemo(() => getBeforeMonthsUnfinished(reports), [reports]);
+
+  const activeReports = useMemo(
+    () => periodReports.filter((r) => r.status !== 'Resolved'),
+    [periodReports]
+  );
+  const filteredActiveReports = useMemo(() => {
+    if (queueSubFilter === 'All') return activeReports;
+    return activeReports.filter((r) => r.status === queueSubFilter);
+  }, [activeReports, queueSubFilter]);
+
+  const resolvedReports = useMemo(
+    () => periodReports.filter((r) => r.status === 'Resolved'),
+    [periodReports]
+  );
+
+  const backlogDisplayReports = useMemo(
+    () => (backlogMode === 'all' ? beforeMonthsAll : beforeMonthsUnfinished),
+    [backlogMode, beforeMonthsAll, beforeMonthsUnfinished]
+  );
+
+  function handleYearChange(y) {
+    setSelectedYear(y);
+    setSelectedDate('');
+    setAnalyticsDate('');
+    if (y === 'All') {
+      setSelectedMonth('All');
+      setAnalyticsMonth('All');
+    } else if (selectedMonth !== 'All' && !selectedMonth.startsWith(`${y}-`)) {
+      setSelectedMonth('All');
+      setAnalyticsMonth('All');
+    }
+  }
+
+  function handleMonthChange(m) {
+    setSelectedMonth(m);
+    setAnalyticsMonth(m);
+    setSelectedDate('');
+    setAnalyticsDate('');
+    if (m !== 'All') setSelectedYear(m.slice(0, 4));
+  }
+
+  function handleDateChange(d) {
+    setSelectedDate(d);
+    setAnalyticsDate(d);
+    if (d) {
+      setSelectedYear(d.slice(0, 4));
+      setSelectedMonth(d.slice(0, 7));
+      setAnalyticsMonth(d.slice(0, 7));
+    }
+  }
+
+  function resetCurrentMonth() {
+    const cy = getCurrentYearKey();
+    const cm = getCurrentMonthKey();
+    setSelectedYear(cy);
+    setSelectedMonth(cm);
+    setAnalyticsMonth(cm);
+    setSelectedDate('');
+    setAnalyticsDate('');
+  }
+
+  const periodPendingCount = periodReports.filter((r) => r.status === 'Pending').length;
+  const periodAssignedCount = periodReports.filter((r) => r.status === 'Assigned').length;
+  const periodResolvedCount = periodReports.filter((r) => r.status === 'Resolved').length;
+  const periodResolutionRate =
+    periodReports.length > 0 ? Math.round((periodResolvedCount / periodReports.length) * 100) : 0;
+
+  const totals = {
+    total: periodReports.length,
+    pending: periodPendingCount,
+    assigned: periodAssignedCount,
+    resolved: periodResolvedCount,
+    resolutionRate: periodResolutionRate,
+    avgResolutionHours: analytics?.totals?.avgResolutionHours || 0,
   };
 
   return (
@@ -1247,29 +1362,72 @@ export default function OfficerDashboard({ user }) {
         </div>
       )}
 
+      <PeriodFilterBar
+        years={periodOptions.years}
+        months={periodOptions.months}
+        selectedYear={selectedYear}
+        selectedMonth={selectedMonth}
+        selectedDate={selectedDate}
+        onChangeYear={handleYearChange}
+        onChangeMonth={handleMonthChange}
+        onChangeDate={handleDateChange}
+        onResetCurrentMonth={resetCurrentMonth}
+        summary={{
+          total: totals.total,
+          pending: totals.pending,
+          assigned: totals.assigned,
+          resolved: totals.resolved,
+        }}
+      />
+
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-white rounded-2xl p-4 border border-[#e6dfd3] shadow-sm">
+        <button
+          type="button"
+          onClick={() => {
+            setQueueSubFilter('All');
+            setActiveTab('queue');
+          }}
+          className="text-left bg-white hover:border-[#4b3425] rounded-2xl p-4 border border-[#e6dfd3] shadow-sm transition"
+        >
           <div className="text-xs font-medium text-[#666057]">Total Complaints</div>
           <div className="text-2xl font-extrabold text-[#1a1917] mt-1">{totals.total}</div>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-red-200 shadow-sm">
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setQueueSubFilter('Pending');
+            setActiveTab('queue');
+          }}
+          className="text-left bg-white hover:bg-red-50/40 rounded-2xl p-4 border border-red-200 shadow-sm transition"
+        >
           <div className="text-xs font-medium text-red-600 flex items-center gap-1">
-            <ShieldAlert className="w-3.5 h-3.5" /> Pending
+            <ShieldAlert className="w-3.5 h-3.5" /> Pending List
           </div>
           <div className="text-2xl font-extrabold text-red-700 mt-1">{totals.pending}</div>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setQueueSubFilter('Assigned');
+            setActiveTab('queue');
+          }}
+          className="text-left bg-white hover:bg-amber-50/40 rounded-2xl p-4 border border-amber-200 shadow-sm transition"
+        >
           <div className="text-xs font-medium text-amber-700 flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" /> Assigned
+            <Clock className="w-3.5 h-3.5" /> Assigned List
           </div>
           <div className="text-2xl font-extrabold text-amber-700 mt-1">{totals.assigned}</div>
-        </div>
-        <div className="bg-white rounded-2xl p-4 border border-emerald-200 shadow-sm">
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('resolved')}
+          className="text-left bg-white hover:bg-emerald-50/40 rounded-2xl p-4 border border-emerald-200 shadow-sm transition"
+        >
           <div className="text-xs font-medium text-emerald-700 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Resolved
+            <CheckCircle2 className="w-3.5 h-3.5" /> Resolved List
           </div>
           <div className="text-2xl font-extrabold text-emerald-700 mt-1">{totals.resolved}</div>
-        </div>
+        </button>
         <div className="col-span-2 sm:col-span-1 bg-gradient-to-br from-[#4b3425] to-[#194532] text-white rounded-2xl p-4 shadow-sm">
           <div className="text-xs font-medium text-[#efe4d6] flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5" /> Resolution Rate
@@ -1305,6 +1463,15 @@ export default function OfficerDashboard({ user }) {
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             Resolved ({resolvedReports.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('backlog')}
+            className={`flex-1 sm:flex-initial justify-center px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 ${
+              activeTab === 'backlog' ? 'bg-white text-[#9c4221] shadow-sm' : 'text-[#9c4221]'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 text-[#c85a32] shrink-0" />
+            Before Months ({beforeMonthsUnfinished.length})
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
@@ -1386,7 +1553,7 @@ export default function OfficerDashboard({ user }) {
 
       {activeTab === 'map' && (
         <TamilNaduMap
-          reports={reports}
+          reports={periodReports}
           zonesGeoJson={zonesGeoJson}
           hotspots={analytics?.hotspots || []}
           binPlacements={analytics?.binPlacements || []}
@@ -1407,23 +1574,51 @@ export default function OfficerDashboard({ user }) {
 
       {activeTab === 'queue' && (
         <div className="space-y-4">
-          {activeReports.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-              No Pending or Assigned complaints right now.
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-[#e6dfd3] p-3 shadow-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { key: 'All', label: `All Active (${activeReports.length})` },
+                { key: 'Pending', label: `Pending List (${totals.pending})` },
+                { key: 'Assigned', label: `Assigned List (${totals.assigned})` },
+              ].map((pill) => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setQueueSubFilter(pill.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                    queueSubFilter === pill.key
+                      ? 'bg-[#4b3425] text-white border-[#4b3425]'
+                      : 'bg-[#faf7f2] text-[#3f3a33] border-[#e6dfd3] hover:bg-[#f1ece2]'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] font-medium text-[#666057]">
+              Showing {filteredActiveReports.length} report(s) for selected period
+            </span>
+          </div>
+
+          {filteredActiveReports.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#e6dfd3] p-8 text-center text-sm text-[#666057]">
+              No Pending or Assigned complaints found for the selected Date / Month / Year.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {activeReports.map((r) => (
+              {filteredActiveReports.map((r) => (
                 <div
                   key={r.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3"
+                  className="bg-white rounded-2xl border border-[#e6dfd3] p-4 shadow-sm flex flex-col justify-between gap-3"
                 >
                   <div className="flex gap-3">
                     <img
                       src={assetUrl(r.beforePhotoUrl)}
                       alt={r.category}
+                      loading="lazy"
+                      decoding="async"
                       onClick={() => openInspectModal(r)}
-                      className="w-24 h-24 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0"
+                      className="w-24 h-24 rounded-xl object-cover border border-[#e6dfd3] cursor-pointer shrink-0"
                     />
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
@@ -1596,6 +1791,8 @@ export default function OfficerDashboard({ user }) {
                       <img
                         src={assetUrl(r.beforePhotoUrl)}
                         alt="Before cleaning"
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-black/70 text-white text-[10px] font-semibold">
@@ -1606,6 +1803,8 @@ export default function OfficerDashboard({ user }) {
                       <img
                         src={assetUrl(r.afterPhotoUrl || r.beforePhotoUrl)}
                         alt="After cleaning"
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                       <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-emerald-700 text-white text-[10px] font-semibold">
@@ -1639,6 +1838,125 @@ export default function OfficerDashboard({ user }) {
                       className="text-teal-700 font-semibold hover:underline shrink-0 ml-2"
                     >
                       View Before/After
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'backlog' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-[#f0d8cc] p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-base text-[#9c4221] flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#c85a32] shrink-0" />
+                <span>Before Months Carry-Over &amp; Work Verification</span>
+              </h3>
+              <p className="text-xs text-[#666057] mt-0.5">
+                Check reports from earlier months left unfinished at month-end, or review previous months&apos; completed vs unfinished work.
+              </p>
+            </div>
+            <div className="inline-flex p-1 rounded-xl bg-[#f4efe6] border border-[#e6dfd3] self-start md:self-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setBacklogMode('unfinished')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  backlogMode === 'unfinished'
+                    ? 'bg-[#c85a32] text-white shadow-sm'
+                    : 'text-[#4b3425]'
+                }`}
+              >
+                Unfinished at Month-End ({beforeMonthsUnfinished.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setBacklogMode('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                  backlogMode === 'all'
+                    ? 'bg-[#4b3425] text-white shadow-sm'
+                    : 'text-[#4b3425]'
+                }`}
+              >
+                All Previous Months Work ({beforeMonthsAll.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-white rounded-2xl border border-[#e6dfd3] p-3.5 text-xs">
+              <div className="text-[#666057] font-medium">Earlier Months Total</div>
+              <div className="text-xl font-extrabold text-[#1a1917] mt-0.5">{beforeMonthsAll.length}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-red-200 p-3.5 text-xs">
+              <div className="text-red-700 font-medium">Unfinished (Pending/Assigned)</div>
+              <div className="text-xl font-extrabold text-red-700 mt-0.5">{beforeMonthsUnfinished.length}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-emerald-200 p-3.5 text-xs">
+              <div className="text-emerald-700 font-medium">Finished in Past Months</div>
+              <div className="text-xl font-extrabold text-emerald-700 mt-0.5">
+                {beforeMonthsAll.filter((r) => r.status === 'Resolved').length}
+              </div>
+            </div>
+          </div>
+
+          {backlogDisplayReports.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#e6dfd3] p-8 text-center text-sm text-[#666057]">
+              {backlogMode === 'unfinished'
+                ? 'Great! Zero unfinished complaints left over from previous months.'
+                : 'No historical complaints recorded in earlier months.'}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {backlogDisplayReports.map((r) => (
+                <div
+                  key={r.id}
+                  className={`bg-white rounded-2xl border p-4 shadow-sm flex flex-col justify-between gap-3 ${
+                    r.status === 'Resolved' ? 'border-emerald-200' : 'border-[#f0d8cc]'
+                  }`}
+                >
+                  <div className="flex gap-3">
+                    <img
+                      src={assetUrl(r.status === 'Resolved' && r.afterPhotoUrl ? r.afterPhotoUrl : r.beforePhotoUrl)}
+                      alt={r.category}
+                      loading="lazy"
+                      decoding="async"
+                      onClick={() => openInspectModal(r)}
+                      className="w-24 h-24 rounded-xl object-cover border border-[#e6dfd3] cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-[#1a1917]">{r.ticketCode}</span>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${STATUS_BADGE[r.status]}`}>
+                          {r.status}
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold text-[#1a1917]">{r.category}</div>
+                      <div className="text-xs text-[#666057] truncate">
+                        {r.areaName} • {r.district}
+                      </div>
+                      <div className="text-[11px] text-[#7c3217] font-semibold">
+                        Reported: {formatDateTime(r.createdAt)}
+                      </div>
+                      <div className="text-[11px] text-teal-800 truncate">
+                        {r.zoneName} • {r.assignedWorkerName ? `Worker: ${r.assignedWorkerName}` : 'Unassigned'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-[#f0eae0] flex items-center justify-between text-xs">
+                    <span className="text-[#666057] font-medium">
+                      {r.status === 'Resolved'
+                        ? `Solved: ${formatDateTime(r.resolvedAt || r.createdAt)}`
+                        : 'Pending / Carried over from earlier month'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openInspectModal(r)}
+                      className="px-3 py-1.5 rounded-lg bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425] font-semibold"
+                    >
+                      Inspect
                     </button>
                   </div>
                 </div>
