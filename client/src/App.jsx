@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { LogOut, MapPin, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { apiFetch, getToken, setToken, warmBackend } from './api';
+import AuthPortal from './components/AuthPortal';
 
-const AuthPortal = lazy(() => import('./components/AuthPortal'));
 const OfficerDashboard = lazy(() => import('./components/OfficerDashboard'));
 const WorkerView = lazy(() => import('./components/WorkerView'));
 const CitizenView = lazy(() => import('./components/CitizenView'));
@@ -113,18 +113,10 @@ export default function App() {
 
   if (route === 'login' || (route === 'app' && !user)) {
     return (
-      <Suspense
-        fallback={
-          <div className="min-h-screen flex items-center justify-center bg-[#f4efe6] text-[#4b3425] text-sm font-medium">
-            Loading TN CleanSmart Portal...
-          </div>
-        }
-      >
-        <AuthPortal
-          onLogin={handleLoginSuccess}
-          onGuestCitizen={handleGuestCitizen}
-        />
-      </Suspense>
+      <AuthPortal
+        onLogin={handleLoginSuccess}
+        onGuestCitizen={handleGuestCitizen}
+      />
     );
   }
 

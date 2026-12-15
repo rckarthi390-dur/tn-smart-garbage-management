@@ -29,7 +29,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#1f7a5c]',
     tierPill: 'bg-[#f6e8e3] text-[#9c4221]',
     iconColor: 'text-[#1f7a5c] bg-[#eaf5f0] border-[#cce6db]',
-    avatar: '/portal/role-citizen.jpg',
+    avatar: '/portal/role-citizen.webp',
     icon: Camera,
     desktopBadges: [MapPin, Camera],
   },
@@ -41,7 +41,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#c85a32]',
     tierPill: 'bg-[#f6ece3] text-[#9c4221]',
     iconColor: 'text-[#c85a32] bg-[#fbf1ec] border-[#f0d8cc]',
-    avatar: '/portal/role-eo.jpg',
+    avatar: '/portal/role-eo.webp',
     icon: UserCheck,
     desktopBadges: [UserCheck, BarChart3],
   },
@@ -53,7 +53,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#0369a1]',
     tierPill: 'bg-[#e8f2f8] text-[#075985]',
     iconColor: 'text-[#0369a1] bg-[#eff7fc] border-[#cce4f2]',
-    avatar: '/portal/role-si.jpg',
+    avatar: '/portal/role-si.webp',
     icon: ShieldCheck,
     desktopBadges: [ShieldCheck, ClipboardCheck],
   },
@@ -65,7 +65,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#b45309]',
     tierPill: 'bg-[#f8efe3] text-[#92400e]',
     iconColor: 'text-[#b45309] bg-[#fdf6ec] border-[#f3dfc4]',
-    avatar: '/portal/role-worker.jpg',
+    avatar: '/portal/role-worker.webp',
     icon: Truck,
     desktopBadges: [Navigation, Wrench],
   },
@@ -77,7 +77,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#3f3f46]',
     tierPill: 'bg-[#f1efe9] text-[#3f3f46]',
     iconColor: 'text-[#3f3f46] bg-[#f4f3ef] border-[#e2dfd7]',
-    avatar: '/portal/role-district.jpg',
+    avatar: '/portal/role-district.webp',
     icon: Building2,
     desktopBadges: [Building2, TrendingUp],
   },
@@ -89,7 +89,7 @@ const PRIMARY_DEMO_ROLES = [
     accentBorder: 'border-l-[#194532]',
     tierPill: 'bg-[#e7f1ec] text-[#194532]',
     iconColor: 'text-[#194532] bg-[#edf5f1] border-[#cde0d6]',
-    avatar: '/portal/role-state.jpg',
+    avatar: '/portal/role-state.webp',
     icon: Globe,
     desktopBadges: [Globe, ShieldCheck],
   },
@@ -250,8 +250,12 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
               <MapPin className="w-4 h-4 text-emerald-200" />
             </div>
             <img
-              src="/portal/tn-emblem.jpg"
+              src="/portal/tn-emblem.webp"
               alt="Tamil Nadu Civic Emblem"
+              width={44}
+              height={44}
+              decoding="sync"
+              fetchPriority="high"
               className="hidden lg:block w-11 h-11 rounded-full object-cover border border-[#e6dfd3] bg-white shrink-0 shadow-sm"
             />
             <div className="min-w-0">
@@ -345,9 +349,13 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
 
                 <div className="w-[46%] shrink-0 bg-white relative overflow-hidden flex items-end justify-end">
                   <img
-                    src="/portal/peacock-hero.jpg"
+                    src="/portal/peacock-hero.webp"
                     alt="Tamil Nadu Botanical Peacock Illustration"
-                    className="w-full h-full object-cover object-left-bottom select-none pointer-events-none"
+                    width={480}
+                    height={480}
+                    decoding="sync"
+                    fetchPriority="high"
+                    className="w-full h-full object-cover object-left-bottom mix-blend-multiply select-none pointer-events-none"
                   />
                 </div>
               </div>
@@ -487,7 +495,10 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
                               <img
                                 src={item.avatar}
                                 alt={item.title}
-                                className="w-14 h-14 rounded-xl object-cover bg-white shrink-0"
+                                width={56}
+                                height={56}
+                                decoding="sync"
+                                className="w-14 h-14 rounded-xl object-cover bg-white mix-blend-multiply shrink-0"
                               />
                               <span
                                 className={`text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0 ${item.tierPill}`}
