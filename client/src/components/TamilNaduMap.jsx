@@ -268,14 +268,14 @@ export default function TamilNaduMap({
   }, [reports, onSelectReport]);
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-[#e6dfd3] shadow-sm bg-[#faf7f2]">
+    <div className="relative isolate z-0 rounded-2xl overflow-hidden border border-[#e6dfd3] shadow-sm bg-[#faf7f2]">
       <div ref={containerRef} className={`w-full ${heightClass}`} />
 
       {isTouchDevice && (
         <button
           type="button"
           onClick={() => setMobilePanActive((v) => !v)}
-          className={`absolute top-2.5 right-2.5 z-[400] px-3 py-1.5 rounded-full text-[11px] font-bold shadow-md border transition ${
+          className={`absolute top-2.5 right-2.5 z-10 px-3 py-1.5 rounded-full text-[11px] font-bold shadow-md border transition ${
             mobilePanActive
               ? 'bg-[#4b3425] text-white border-[#3b281c]'
               : 'bg-white/95 text-[#3b281c] border-[#d9cfc0]'
