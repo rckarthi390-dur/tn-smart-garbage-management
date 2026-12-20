@@ -1,12 +1,11 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { apiFetch, getToken, setToken, warmBackend } from './api';
 import AuthPortal from './components/AuthPortal';
+import OfficerDashboard from './components/OfficerDashboard';
+import WorkerView from './components/WorkerView';
+import CitizenView from './components/CitizenView';
 import tnEmblemImg from './assets/portal/tn-emblem.webp';
-
-const OfficerDashboard = lazy(() => import('./components/OfficerDashboard'));
-const WorkerView = lazy(() => import('./components/WorkerView'));
-const CitizenView = lazy(() => import('./components/CitizenView'));
 
 const USER_CACHE_KEY = 'tn_clean_user_cache';
 
@@ -34,7 +33,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    const warmTimer = setTimeout(() => warmBackend(), 400);
+    const warmTimer = setTimeout(() => warmBackend(), 100);
     const token = getToken();
     if (!token) {
       sessionStorage.removeItem(USER_CACHE_KEY);
@@ -186,21 +185,13 @@ export default function App() {
       </header>
 
       <main className="flex-1">
-        <Suspense
-          fallback={
-            <div className="max-w-7xl mx-auto px-4 py-10 text-center text-xs font-medium text-[#666057]">
-              Loading dashboard...
-            </div>
-          }
-        >
-          {isOfficer ? (
-            <OfficerDashboard user={user} />
-          ) : isWorker ? (
-            <WorkerView user={user} />
-          ) : (
-            <CitizenView user={isGuest ? null : user} />
-          )}
-        </Suspense>
+        {isOfficer ? (
+          <OfficerDashboard user={user} />
+        ) : isWorker ? (
+          <WorkerView user={user} />
+        ) : (
+          <CitizenView user={isGuest ? null : user} />
+        )}
       </main>
     </div>
   );

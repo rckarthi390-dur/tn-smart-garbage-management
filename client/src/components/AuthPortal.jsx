@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -18,7 +18,7 @@ import {
   UserCheck,
   Wrench,
 } from 'lucide-react';
-import { apiFetch, setToken } from '../api';
+import { apiFetch, readSessionCache, setToken, writeSessionCache } from '../api';
 import tnEmblemImg from '../assets/portal/tn-emblem.webp';
 import roleCitizenImg from '../assets/portal/role-citizen.webp';
 import roleEoImg from '../assets/portal/role-eo.webp';
@@ -212,14 +212,41 @@ export default function AuthPortal({ onLogin, onGuestCitizen }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
+  // Pre-warm citizen demo session silently so clicking Citizen opens in 0ms
+  useEffect(() => {
+    const cached = readSessionCache('tn_clean_demo_auth_citizen');
+    if (cached?.token && cached?.user) return;
+    const t = setTimeout(() => {
+      apiFetch('/api/auth/demo-login', {
+        method: 'POST',
+        body: JSON.stringify({ demoKey: 'citizen' }),
+      })
+        .then((data) => {
+          if (data?.token && data?.user) {
+            writeSessionCache('tn_clean_demo_auth_citizen', data);
+          }
+        })
+        .catch(() => {});
+    }, 150);
+    return () => clearTimeout(t);
+  }, []);
+
   async function handleDemoLogin(demoKey) {
     setError('');
+    const cacheKey = `tn_clean_demo_auth_${demoKey}`;
+    const cached = readSessionCache(cacheKey);
+    if (cached?.token && cached?.user) {
+      setToken(cached.token);
+      onLogin(cached.user);
+      return;
+    }
     setLoadingKey(demoKey);
     try {
       const data = await apiFetch('/api/auth/demo-login', {
         method: 'POST',
         body: JSON.stringify({ demoKey }),
       });
+      writeSessionCache(cacheKey, data);
       setToken(data.token);
       onLogin(data.user);
     } catch (err) {

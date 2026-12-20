@@ -24,7 +24,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { apiFetch, assetUrl, cachedGetOnce } from '../api';
+import { apiFetch, assetUrl, cachedGetOnce, readSessionCache, writeSessionCache } from '../api';
 import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
 import {
   TWELVE_MONTHS,
@@ -139,9 +139,12 @@ export default function OfficerDashboard({ user }) {
   const [showHotspots, setShowHotspots] = useState(isStateAdmin);
   const [showBins, setShowBins] = useState(false);
 
-  const [reports, setReports] = useState([]);
-  const [zonesGeoJson, setZonesGeoJson] = useState(null);
-  const [workers, setWorkers] = useState([]);
+  const officerCacheKey = `tn_clean_officer_cache_${user.id}_${selectedDistrict}`;
+  const initialOfficerCache = readSessionCache(officerCacheKey);
+
+  const [reports, setReports] = useState(() => initialOfficerCache?.reports || []);
+  const [zonesGeoJson, setZonesGeoJson] = useState(() => initialOfficerCache?.zonesGeoJson || null);
+  const [workers, setWorkers] = useState(() => initialOfficerCache?.workers || []);
   const [districtAdmins, setDistrictAdmins] = useState([]);
   const [zoneOfficers, setZoneOfficers] = useState([]);
   const [dindigulBlocks, setDindigulBlocks] = useState([]);
@@ -151,8 +154,8 @@ export default function OfficerDashboard({ user }) {
   const [liveNotifBanner, setLiveNotifBanner] = useState(null);
   const knownNotifIdsRef = useRef(new Set());
   const firstNotifPollRef = useRef(true);
-  const [analytics, setAnalytics] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState(() => initialOfficerCache?.analytics || null);
+  const [loading, setLoading] = useState(() => !initialOfficerCache?.reports);
   const [toast, setToast] = useState('');
 
   const [selectedReport, setSelectedReport] = useState(null);
@@ -260,7 +263,7 @@ export default function OfficerDashboard({ user }) {
   }
 
   async function loadAll() {
-    setLoading(true);
+    if (reports.length === 0) setLoading(true);
     try {
       const distQuery = selectedDistrict !== 'All' ? `&district=${encodeURIComponent(selectedDistrict)}` : '';
       const statusQuery = statusFilter !== 'All' ? `&status=${encodeURIComponent(statusFilter)}` : '';
@@ -290,63 +293,90 @@ export default function OfficerDashboard({ user }) {
           ? `&zoneDistrict=${encodeURIComponent(zoneAccountabilityDistrict)}`
           : '';
 
-      const calls = [
-        cachedGetOnce('/api/geo/districts'),
-        cachedGetOnce(
-          `/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}${mapZoneQuery}`
-        ),
-        apiFetch(`/api/reports?x=1${distQuery}${statusQuery}${eoZoneQuery}`),
+      const pDist = cachedGetOnce('/api/geo/districts').then((distRes) => {
+        setDistricts(distRes.districts || []);
+        return distRes;
+      });
+      const pZones = cachedGetOnce(
+        `/api/geo/zones?district=${encodeURIComponent(isZoneOfficer ? user.district : selectedDistrict)}${mapZoneQuery}`
+      ).then((zoneRes) => {
+        setZonesGeoJson(zoneRes);
+        return zoneRes;
+      });
+      const pReports = apiFetch(`/api/reports?x=1${distQuery}${statusQuery}${eoZoneQuery}`).then((repRes) => {
+        const list = repRes.reports || [];
+        setReports(list);
+        setLoading(false);
+        return list;
+      });
+      const pWorkers = apiFetch(
+        `/api/reports/workers${
+          isDindigulZoneOfficer && eoSelectedZoneId
+            ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}`
+            : isDistrictAdmin && selectedDistrict
+            ? `?district=${encodeURIComponent(selectedDistrict)}`
+            : ''
+        }`
+      ).then((wrkRes) => {
+        setWorkers(wrkRes.workers || []);
+        return wrkRes.workers || [];
+      });
+      const pAnalytics = apiFetch(
+        `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${eoZoneQuery}`
+      ).then((anaRes) => {
+        setAnalytics(anaRes);
+        return anaRes;
+      });
+
+      if (isStateAdmin || isDistrictAdmin) {
+        apiFetch('/api/reports/district-admins')
+          .then((r) => setDistrictAdmins(r.districtAdmins || []))
+          .catch(() => {});
         apiFetch(
-          `/api/reports/workers${
+          `/api/auth/zone-officers${
+            isDistrictAdmin && selectedDistrict ? `?district=${encodeURIComponent(selectedDistrict)}` : ''
+          }`
+        )
+          .then((r) => setZoneOfficers(r.zoneOfficers || []))
+          .catch(() => {});
+      }
+      if (isZoneOfficer) {
+        apiFetch(
+          `/api/auth/workers${
             isDindigulZoneOfficer && eoSelectedZoneId
               ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}`
-              : isDistrictAdmin && selectedDistrict
-              ? `?district=${encodeURIComponent(selectedDistrict)}`
               : ''
           }`
-        ),
-        apiFetch(
-          `/api/analytics/summary?district=${encodeURIComponent(selectedDistrict)}${zoneDistQuery}${yearQuery}${monthQuery}${eoZoneQuery}`
-        ),
-        isStateAdmin || isDistrictAdmin
-          ? apiFetch('/api/reports/district-admins').catch(() => ({ districtAdmins: [] }))
-          : Promise.resolve({ districtAdmins: [] }),
-        isDistrictAdmin || isStateAdmin
-          ? apiFetch(
-              `/api/auth/zone-officers${
-                isDistrictAdmin && selectedDistrict ? `?district=${encodeURIComponent(selectedDistrict)}` : ''
-              }`
-            ).catch(() => ({ zoneOfficers: [] }))
-          : Promise.resolve({ zoneOfficers: [] }),
-        isZoneOfficer
-          ? apiFetch(
-              `/api/auth/workers${
-                isDindigulZoneOfficer && eoSelectedZoneId
-                  ? `?zoneId=${encodeURIComponent(eoSelectedZoneId)}`
-                  : ''
-              }`
-            ).catch(() => ({ workers: [] }))
-          : Promise.resolve({ workers: [] }),
+        )
+          .then((r) => setZoneWorkers(r.workers || []))
+          .catch(() => {});
+      }
+      if (
         (isDistrictAdmin && String(selectedDistrict || '').toLowerCase() === 'dindigul') ||
         (isStateAdmin && selectedDistrict === 'Dindigul') ||
         isDindigulZoneOfficer
-          ? cachedGetOnce('/api/geo/dindigul-panchayats').catch(() => ({ blocks: [], taluks: [] }))
-          : Promise.resolve({ blocks: [], taluks: [] }),
-      ];
+      ) {
+        cachedGetOnce('/api/geo/dindigul-panchayats')
+          .then((dglPanRes) => {
+            setDindigulBlocks(dglPanRes.blocks || []);
+            setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
+          })
+          .catch(() => {});
+      }
 
-      const [distRes, zoneRes, repRes, wrkRes, anaRes, daRes, zoRes, eoWrkRes, dglPanRes] =
-        await Promise.all(calls);
-
-      setDistricts(distRes.districts || []);
-      setZonesGeoJson(zoneRes);
-      setReports(repRes.reports || []);
-      setWorkers(wrkRes.workers || []);
-      setAnalytics(anaRes);
-      setDistrictAdmins(daRes.districtAdmins || []);
-      setZoneOfficers(zoRes.zoneOfficers || []);
-      setZoneWorkers(eoWrkRes.workers || []);
-      setDindigulBlocks(dglPanRes.blocks || []);
-      setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
+      const [, zoneRes, list, wrkList, anaRes] = await Promise.all([
+        pDist,
+        pZones,
+        pReports,
+        pWorkers,
+        pAnalytics,
+      ]);
+      writeSessionCache(officerCacheKey, {
+        reports: list,
+        zonesGeoJson: zoneRes,
+        workers: wrkList,
+        analytics: anaRes,
+      });
     } catch (err) {
       console.error(err);
       setTimeout(() => {

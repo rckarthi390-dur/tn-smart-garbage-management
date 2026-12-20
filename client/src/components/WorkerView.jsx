@@ -13,7 +13,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { apiFetch, assetUrl, cachedGetOnce } from '../api';
+import { apiFetch, assetUrl, cachedGetOnce, readSessionCache, writeSessionCache } from '../api';
 import { formatDateTime, registerNotificationWorker, sendMobileNotification } from '../utils/notify';
 import {
   buildPeriodOptions,
@@ -40,8 +40,11 @@ export default function WorkerView({ user }) {
   const [dindigulBlocks, setDindigulBlocks] = useState([]);
   const [dindigulTownPanchayats, setDindigulTownPanchayats] = useState([]);
 
-  const [reports, setReports] = useState([]);
-  const [zonesGeoJson, setZonesGeoJson] = useState(null);
+  const workerCacheKey = `tn_clean_worker_cache_${user.id}`;
+  const initialWorkerCache = readSessionCache(workerCacheKey);
+
+  const [reports, setReports] = useState(() => initialWorkerCache?.reports || []);
+  const [zonesGeoJson, setZonesGeoJson] = useState(() => initialWorkerCache?.zonesGeoJson || null);
   const [showZones, setShowZones] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
   const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
@@ -106,7 +109,7 @@ export default function WorkerView({ user }) {
   const [selectedReport, setSelectedReport] = useState(null);
   const [resolveTarget, setResolveTarget] = useState(null);
   const [toast, setToast] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialWorkerCache?.reports);
   const [notifications, setNotifications] = useState([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [liveNotifBanner, setLiveNotifBanner] = useState(null);
@@ -151,7 +154,7 @@ export default function WorkerView({ user }) {
   }
 
   async function loadTasks() {
-    setLoading(true);
+    if (reports.length === 0) setLoading(true);
     try {
       const effectiveZone =
         isDindigulWorker && selectedZoneId !== '__assigned__'
@@ -165,17 +168,30 @@ export default function WorkerView({ user }) {
         effectiveZone ? `&zoneId=${encodeURIComponent(effectiveZone)}` : ''
       }`;
 
-      const [repRes, zoneRes, dglPanRes] = await Promise.all([
-        apiFetch(repQuery),
-        cachedGetOnce(zoneQuery),
-        isDindigulWorker
-          ? cachedGetOnce('/api/geo/dindigul-panchayats').catch(() => ({ blocks: [] }))
-          : Promise.resolve({ blocks: [] }),
+      if (isDindigulWorker) {
+        cachedGetOnce('/api/geo/dindigul-panchayats')
+          .then((dglPanRes) => {
+            setDindigulBlocks(dglPanRes.blocks || []);
+            setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
+          })
+          .catch(() => {});
+      }
+
+      const [repRes, zoneRes] = await Promise.all([
+        apiFetch(repQuery).then((res) => {
+          setReports(res.reports || []);
+          setLoading(false);
+          return res;
+        }),
+        cachedGetOnce(zoneQuery).then((zRes) => {
+          setZonesGeoJson(zRes);
+          return zRes;
+        }),
       ]);
-      setReports(repRes.reports || []);
-      setZonesGeoJson(zoneRes);
-      setDindigulBlocks(dglPanRes.blocks || []);
-      setDindigulTownPanchayats(dglPanRes.townPanchayats || []);
+      writeSessionCache(workerCacheKey, {
+        reports: repRes.reports || [],
+        zonesGeoJson: zoneRes,
+      });
     } catch (err) {
       console.error(err);
     } finally {

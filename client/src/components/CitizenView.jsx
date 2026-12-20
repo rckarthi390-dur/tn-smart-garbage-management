@@ -17,7 +17,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { apiFetch, assetUrl, cachedGetOnce, getGuestToken } from '../api';
+import { apiFetch, assetUrl, cachedGetOnce, getGuestToken, readSessionCache, writeSessionCache } from '../api';
 import {
   formatDateTime,
   registerNotificationWorker,
@@ -108,9 +108,11 @@ export default function CitizenView({ user }) {
       window.removeEventListener('hashchange', syncFromHash);
     };
   }, []);
-  const [myReports, setMyReports] = useState([]);
-  const [publicReports, setPublicReports] = useState([]);
-  const [districts, setDistricts] = useState([]);
+  const citizenCacheKey = `tn_clean_citizen_cache_${user?.id || 'guest'}`;
+  const initialCache = readSessionCache(citizenCacheKey);
+  const [myReports, setMyReports] = useState(() => initialCache?.myReports || []);
+  const [publicReports, setPublicReports] = useState(() => initialCache?.publicReports || []);
+  const [districts, setDistricts] = useState(() => initialCache?.districts || []);
   const [selectedDistrict, setSelectedDistrict] = useState('All');
   const [selectedYear, setSelectedYear] = useState(getCurrentYearKey);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthNum);
@@ -118,7 +120,7 @@ export default function CitizenView({ user }) {
 
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCache?.myReports);
 
   // Mobile & In-app Notifications
   const [notifPermission, setNotifPermission] = useState(() =>
@@ -211,30 +213,49 @@ export default function CitizenView({ user }) {
 
   const loadData = useCallback(
     async ({ silent = false } = {}) => {
-      if (!silent) setLoading(true);
+      if (!silent && myReports.length === 0) setLoading(true);
       try {
         const guestToken = getGuestToken();
         const distQuery =
           selectedDistrict !== 'All' ? `&district=${encodeURIComponent(selectedDistrict)}` : '';
-        const [mineRes, pubRes, distRes] = await Promise.all([
+        const [mineRes, distRes] = await Promise.all([
           apiFetch(`/api/reports?scope=mine&guestToken=${encodeURIComponent(guestToken)}`),
-          !silent || activeFilter === 'map'
-            ? apiFetch(`/api/reports?scope=public${distQuery}`)
-            : Promise.resolve(null),
           cachedGetOnce('/api/geo/districts'),
         ]);
         const mine = mineRes.reports || [];
+        const dists = distRes.districts || [];
         setMyReports(mine);
-        if (pubRes) setPublicReports(pubRes.reports || []);
-        setDistricts(distRes.districts || []);
+        setDistricts(dists);
         detectStatusUpdates(mine);
+        if (!silent) setLoading(false);
+
+        const prevCache = readSessionCache(citizenCacheKey, {});
+        writeSessionCache(citizenCacheKey, {
+          myReports: mine,
+          districts: dists,
+          publicReports: prevCache.publicReports || [],
+        });
+
+        if (activeFilter === 'map' || !silent) {
+          apiFetch(`/api/reports?scope=public${distQuery}`)
+            .then((pubRes) => {
+              const pubs = pubRes.reports || [];
+              setPublicReports(pubs);
+              writeSessionCache(citizenCacheKey, {
+                myReports: mine,
+                districts: dists,
+                publicReports: pubs,
+              });
+            })
+            .catch(() => {});
+        }
       } catch (err) {
         console.error(err);
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [selectedDistrict, activeFilter, detectStatusUpdates]
+    [selectedDistrict, activeFilter, citizenCacheKey, detectStatusUpdates, myReports.length]
   );
 
   useEffect(() => {
@@ -593,6 +614,16 @@ export default function CitizenView({ user }) {
           selectedDistrict={selectedDistrict}
           onSelectReport={(r) => openTicketInspect(r)}
         />
+      ) : filteredReports.length === 0 && loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2].map((n) => (
+            <div key={n} className="bg-white rounded-2xl border border-[#e6dfd3] p-4 animate-pulse space-y-3">
+              <div className="h-36 rounded-xl bg-[#f4efe6]" />
+              <div className="h-4 w-2/3 rounded bg-[#f4efe6]" />
+              <div className="h-3 w-1/2 rounded bg-[#f4efe6]" />
+            </div>
+          ))}
+        </div>
       ) : filteredReports.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
           <p className="text-sm text-slate-600">
