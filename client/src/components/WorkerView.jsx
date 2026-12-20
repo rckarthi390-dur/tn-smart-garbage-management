@@ -401,19 +401,86 @@ export default function WorkerView({ user }) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-5 space-y-4">
-      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#f6ece3] text-[#6b442a] border border-[#ead6c3]">
-            Field Sanitation Worker
-          </span>
-          <h1 className="font-display text-xl font-extrabold text-[#1a1917] mt-1">{user.name}</h1>
-          <p className="text-xs text-[#666057]">
-            Area: {activeWorkerZoneLabel} ({activeTasks.length} active • {completedTasks.length} completed)
-          </p>
+      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-4 sm:p-5 shadow-sm space-y-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#f6ece3] text-[#6b442a] border border-[#ead6c3]">
+              Field Sanitation Worker
+            </span>
+            <h1 className="font-display text-lg sm:text-xl font-extrabold text-[#1a1917] mt-1.5 truncate">
+              {user.name}
+            </h1>
+            <p className="text-xs text-[#666057] mt-0.5">
+              Area: {activeWorkerZoneLabel} ({activeTasks.length} active • {completedTasks.length} completed)
+            </p>
+          </div>
+
+          {/* Right-side Top Corner: Notification Bell + Refresh */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen((o) => !o);
+                  if (!notifOpen) markNotificationsRead();
+                }}
+                className="relative p-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425] transition"
+                title="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {notifications.filter((n) => !n.isRead).length > 0 && (
+                  <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
+                    {notifications.filter((n) => !n.isRead).length}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900">
+                      Panchayat &amp; Assigned Task Alerts
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      className="text-xs text-slate-500 hover:text-slate-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-slate-500">
+                        No new notifications yet.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
+                          <div className="font-bold text-slate-900">{n.title}</div>
+                          <p className="text-slate-600 leading-relaxed">{n.message}</p>
+                          <p className="text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={loadTasks}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white text-xs font-semibold shadow-sm transition"
+              title="Refresh tasks"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isDindigulWorker && (
+        <div className="pt-3 border-t border-[#f0eae0] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          {isDindigulWorker ? (
             <SearchableZoneSelect
               value={selectedZoneId}
               onChange={(val, lbl) => selectWorkerPanchayat(val, lbl)}
@@ -422,12 +489,14 @@ export default function WorkerView({ user }) {
               placeholder="Search Panchayat / Town / Block (EN or தமிழ்)..."
               variant="amber-pill"
             />
+          ) : (
+            <div />
           )}
 
-          <div className="inline-flex p-1 rounded-xl bg-[#f1ece2] border border-[#e6dfd3]">
+          <div className="grid grid-cols-2 sm:inline-flex p-1 rounded-xl bg-[#f1ece2] border border-[#e6dfd3] w-full sm:w-auto shrink-0">
             <button
               onClick={() => setViewMode('map')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
                 viewMode === 'map' ? 'bg-white shadow-sm text-[#1a1917]' : 'text-[#666057]'
               }`}
             >
@@ -435,71 +504,13 @@ export default function WorkerView({ user }) {
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 ${
                 viewMode === 'list' ? 'bg-white shadow-sm text-[#1a1917]' : 'text-[#666057]'
               }`}
             >
               <List className="w-3.5 h-3.5" /> Tasks ({filteredReports.length})
             </button>
           </div>
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setNotifOpen((o) => !o);
-                if (!notifOpen) markNotificationsRead();
-              }}
-              className="relative p-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425]"
-              title="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              {notifications.filter((n) => !n.isRead).length > 0 && (
-                <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
-                  {notifications.filter((n) => !n.isRead).length}
-                </span>
-              )}
-            </button>
-
-            {notifOpen && (
-              <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">
-                    Panchayat &amp; Assigned Task Alerts
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setNotifOpen(false)}
-                    className="text-xs text-slate-500 hover:text-slate-800"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                  {notifications.length === 0 ? (
-                    <div className="p-5 text-center text-xs text-slate-500">
-                      No new notifications yet.
-                    </div>
-                  ) : (
-                    notifications.map((n) => (
-                      <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
-                        <div className="font-bold text-slate-900">{n.title}</div>
-                        <p className="text-slate-600 leading-relaxed">{n.message}</p>
-                        <p className="text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={loadTasks}
-            className="p-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white"
-            title="Refresh tasks"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
         </div>
       </div>
 

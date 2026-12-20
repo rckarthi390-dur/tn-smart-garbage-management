@@ -1187,156 +1187,164 @@ export default function OfficerDashboard({ user }) {
 
   return (
     <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 sm:space-y-5 overflow-x-clip">
-      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#f6ece3] text-[#4b3425] border border-[#e6d5c3]">
-              {user.officerSubRole || user.role}
-            </span>
-            <span className="text-xs font-medium text-[#666057]">
+      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-4 sm:p-5 shadow-sm space-y-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#f6ece3] text-[#4b3425] border border-[#e6d5c3]">
+                {user.officerSubRole || user.role}
+              </span>
+              <span className="text-xs font-medium text-[#666057]">
+                {isStateAdmin
+                  ? 'All Tamil Nadu Districts (State CMA View)'
+                  : isDistrictAdmin
+                  ? `${selectedDistrict} District Jurisdiction`
+                  : `Geo-Fenced Boundary: ${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName}`}
+              </span>
+            </div>
+            <h1 className="font-display text-lg sm:text-2xl font-extrabold text-[#1a1917] mt-1.5 leading-snug">
               {isStateAdmin
-                ? 'All Tamil Nadu Districts (State CMA View)'
+                ? 'Tamil Nadu State Sanitation Command Center'
                 : isDistrictAdmin
-                ? `${selectedDistrict} District Jurisdiction`
-                : `Geo-Fenced Boundary: ${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName}`}
-            </span>
+                ? `${selectedDistrict} District Monitoring Dashboard`
+                : `${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName} — Officer Console`}
+            </h1>
           </div>
-          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#1a1917] mt-1">
-            {isStateAdmin
-              ? 'Tamil Nadu State Sanitation Command Center'
-              : isDistrictAdmin
-              ? `${selectedDistrict} District Monitoring Dashboard`
-              : `${isDindigulZoneOfficer ? activeEoZoneLabel : user.zoneName} — Officer Console`}
-          </h1>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isDistrictAdmin && (
-            <SearchableZoneSelect
-              value={selectedDistrict}
-              onChange={(val) => {
-                setSelectedDistrict(val);
-                setZoneAccountabilityDistrict(val);
-                setNewOfficerForm((p) => ({ ...p, zoneId: '', zoneName: '', customZoneName: '' }));
-                setToast(`Showing ${val} District map & reports only`);
-              }}
-              groups={districtSelectorGroups}
-              fallbackLabel={`${selectedDistrict} District`}
-              placeholder="Search Tamil Nadu District..."
-              variant="amber-pill"
-            />
-          )}
-          {isDindigulZoneOfficer && (
-            <SearchableZoneSelect
-              value={eoSelectedZoneId}
-              onChange={(val, lbl) => selectEoPanchayat(val, lbl)}
-              groups={dindigulSelectorGroups}
-              fallbackLabel={activeEoZoneLabel}
-              placeholder="Search Panchayat / Town / Block (EN or தமிழ்)..."
-              variant="orange-pill"
-            />
-          )}
-          {isStateAdmin && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2">
-                <Filter className="w-3.5 h-3.5 text-[#666057]" />
-                <select
-                  value={selectedDistrict}
-                  onChange={(e) => setSelectedDistrict(e.target.value)}
-                  className="bg-transparent text-xs font-semibold text-[#1a1917] focus:outline-none"
-                >
-                  <option value="All">All Tamil Nadu</option>
-                  {districts.map((d) => (
-                    <option key={d.id} value={d.name}>
-                      {d.name} District
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {selectedDistrict === 'Dindigul' && (
-                <SearchableZoneSelect
-                  value={stateZoneFilter}
-                  onChange={(val, lbl) => {
-                    setStateZoneFilter(val);
-                    setToast(`Showing ${lbl}`);
-                  }}
-                  groups={stateDindigulSelectorGroups}
-                  fallbackLabel="All Dindigul Zones"
-                  placeholder="Filter 9 Taluks / 23 Town Panchayats..."
-                  variant="amber-pill"
-                />
+          {/* Right-side Top Corner: Notification Bell + Refresh */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setNotifOpen((o) => !o);
+                  if (!notifOpen) markNotificationsRead();
+                }}
+                className="relative p-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425] transition"
+                title="Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadNotifCount > 0 && (
+                  <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
+                    {unreadNotifCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900">
+                      Collectorate &amp; Task Notifications
+                    </span>
+                    <button
+                      onClick={() => setNotifOpen(false)}
+                      className="text-xs text-slate-500 hover:text-slate-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-slate-500">
+                        No new notifications yet.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
+                          <div className="font-bold text-slate-900">{n.title}</div>
+                          <p className="text-slate-600 leading-relaxed">{n.message}</p>
+                          <p className="text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
               )}
             </div>
-          )}
+
+            <button
+              onClick={loadAll}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white text-xs font-semibold shadow-sm transition"
+              title="Refresh"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Cleanly aligned Jurisdiction & Status Filter Bar */}
+        <div className="pt-3 border-t border-[#f0eae0] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {isDistrictAdmin && (
+              <SearchableZoneSelect
+                value={selectedDistrict}
+                onChange={(val) => {
+                  setSelectedDistrict(val);
+                  setZoneAccountabilityDistrict(val);
+                  setNewOfficerForm((p) => ({ ...p, zoneId: '', zoneName: '', customZoneName: '' }));
+                  setToast(`Showing ${val} District map & reports only`);
+                }}
+                groups={districtSelectorGroups}
+                fallbackLabel={`${selectedDistrict} District`}
+                placeholder="Search Tamil Nadu District..."
+                variant="amber-pill"
+              />
+            )}
+            {isDindigulZoneOfficer && (
+              <SearchableZoneSelect
+                value={eoSelectedZoneId}
+                onChange={(val, lbl) => selectEoPanchayat(val, lbl)}
+                groups={dindigulSelectorGroups}
+                fallbackLabel={activeEoZoneLabel}
+                placeholder="Search Panchayat / Town / Block (EN or தமிழ்)..."
+                variant="orange-pill"
+              />
+            )}
+            {isStateAdmin && (
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-1.5 bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2 w-full sm:w-auto">
+                  <Filter className="w-3.5 h-3.5 text-[#666057] shrink-0" />
+                  <select
+                    value={selectedDistrict}
+                    onChange={(e) => setSelectedDistrict(e.target.value)}
+                    className="bg-transparent text-xs font-semibold text-[#1a1917] focus:outline-none w-full sm:w-auto"
+                  >
+                    <option value="All">All Tamil Nadu</option>
+                    {districts.map((d) => (
+                      <option key={d.id} value={d.name}>
+                        {d.name} District
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {selectedDistrict === 'Dindigul' && (
+                  <SearchableZoneSelect
+                    value={stateZoneFilter}
+                    onChange={(val, lbl) => {
+                      setStateZoneFilter(val);
+                      setToast(`Showing ${lbl}`);
+                    }}
+                    groups={stateDindigulSelectorGroups}
+                    fallbackLabel="All Dindigul Zones"
+                    placeholder="Filter 9 Taluks / 23 Town Panchayats..."
+                    variant="amber-pill"
+                  />
+                )}
+              </div>
+            )}
+          </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2 text-xs font-semibold text-[#1a1917]"
+            className="w-full sm:w-auto bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2 text-xs font-semibold text-[#1a1917] shrink-0"
           >
             <option value="All">All Statuses</option>
             <option value="Pending">Pending (Red)</option>
             <option value="Assigned">Assigned (Yellow)</option>
             <option value="Resolved">Resolved (Green)</option>
           </select>
-
-          {/* Officer / District Collectorate Notification Bell */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                setNotifOpen((o) => !o);
-                if (!notifOpen) markNotificationsRead();
-              }}
-              className="relative p-2 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425]"
-              title="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadNotifCount > 0 && (
-                <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
-                  {unreadNotifCount}
-                </span>
-              )}
-            </button>
-
-            {notifOpen && (
-              <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">
-                    Collectorate &amp; Task Notifications
-                  </span>
-                  <button
-                    onClick={() => setNotifOpen(false)}
-                    className="text-xs text-slate-500 hover:text-slate-800"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                  {notifications.length === 0 ? (
-                    <div className="p-5 text-center text-xs text-slate-500">
-                      No new notifications yet.
-                    </div>
-                  ) : (
-                    notifications.map((n) => (
-                      <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
-                        <div className="font-bold text-slate-900">{n.title}</div>
-                        <p className="text-slate-600 leading-relaxed">{n.message}</p>
-                        <p className="text-[10px] text-slate-400">{formatDateTime(n.createdAt)}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <button
-            onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white text-xs font-semibold shadow-sm transition"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
         </div>
       </div>
 

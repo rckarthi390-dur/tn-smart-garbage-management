@@ -364,31 +364,103 @@ export default function CitizenView({ user }) {
   return (
     <div className="max-w-6xl mx-auto px-4 py-5 space-y-5">
       {/* Citizen Hero CTA */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#4b3425] via-[#5c402e] to-[#3a271b] text-white p-5 sm:p-6 shadow-md border border-[#3a271b] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#e8d5c0]">
-            Tamil Nadu Citizen Sanitation Portal
+      <div className="rounded-2xl bg-gradient-to-r from-[#4b3425] via-[#5c402e] to-[#3a271b] text-white p-4 sm:p-6 shadow-md border border-[#3a271b] space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#e8d5c0]">
+              Tamil Nadu Citizen Sanitation Portal
+            </div>
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold mt-1">
+              Spot Garbage? Snap &amp; Auto-Route in 10 Seconds
+            </h1>
+            <p className="text-xs sm:text-sm text-[#efe4d6] mt-1 max-w-xl">
+              Track Pending, Assigned, and Solved report history with exact timestamps &amp; get instant
+              mobile alerts when your area is cleaned.
+            </p>
           </div>
-          <h1 className="font-display text-xl sm:text-2xl font-extrabold mt-1">
-            Spot Garbage? Snap &amp; Auto-Route in 10 Seconds
-          </h1>
-          <p className="text-xs sm:text-sm text-[#efe4d6] mt-1 max-w-xl">
-            Track Pending, Assigned, and Solved report history with exact timestamps &amp; get instant
-            mobile alerts when your area is cleaned.
-          </p>
+
+          {/* Right-side Top Corner: Notification Bell + Refresh */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <button
+                onClick={() => {
+                  setNotifDrawerOpen((o) => !o);
+                  markAllRead();
+                }}
+                className="relative p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition"
+                title="Status Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifDrawerOpen && (
+                <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden text-slate-900">
+                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900">
+                      Mobile &amp; Status Alerts
+                    </span>
+                    <button
+                      onClick={() => setNotifDrawerOpen(false)}
+                      className="text-xs text-slate-500 hover:text-slate-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-slate-500">
+                        No alerts yet. You will get notified automatically when a report is assigned or solved.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">{n.title}</span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                STATUS_BADGE[n.status] || 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {n.status || 'Update'}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 leading-relaxed">{n.body}</p>
+                          <p className="text-[10px] text-slate-400">{formatDateTime(n.time)}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={() => loadData()}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-semibold transition"
+              title="Refresh"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-white/15">
           {notifPermission !== 'granted' ? (
             <button
               onClick={handleEnableNotifications}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-black/25 hover:bg-black/35 text-white border border-white/20 font-semibold text-xs sm:text-sm transition"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-black/25 hover:bg-black/35 text-white border border-white/20 font-semibold text-xs sm:text-sm transition"
             >
               <BellRing className="w-4 h-4 text-[#f3dfc4]" />
               Enable Mobile Alerts
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[#f3dfc4] text-xs font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-[#f3dfc4] text-xs font-semibold">
               <BellRing className="w-4 h-4 text-[#f3dfc4]" />
               Mobile Alerts On
             </span>
@@ -396,9 +468,9 @@ export default function CitizenView({ user }) {
 
           <button
             onClick={openReportModal}
-            className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-white hover:bg-[#faf7f2] text-[#4b3425] font-extrabold text-sm shadow-lg transition active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-[#faf7f2] text-[#4b3425] font-extrabold text-sm shadow-lg transition active:scale-[0.98]"
           >
-            <Camera className="w-5 h-5 text-[#194532]" />
+            <Camera className="w-4 h-4 text-[#194532]" />
             Report Garbage
           </button>
         </div>
@@ -423,9 +495,9 @@ export default function CitizenView({ user }) {
         </div>
       )}
 
-      {/* Uniform Filter Bar + Notification Bell */}
-      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Uniform Filter Bar */}
+      <div className="bg-white rounded-2xl border border-[#e6dfd3] p-3 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <button
             onClick={() => setActiveFilter('All')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
@@ -487,92 +559,23 @@ export default function CitizenView({ user }) {
           </button>
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
-          {activeFilter === 'map' && (
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-              <Filter className="w-3.5 h-3.5 text-slate-500" />
-              <select
-                value={selectedDistrict}
-                onChange={(e) => setSelectedDistrict(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
-              >
-                <option value="All">All Tamil Nadu</option>
-                {districts.map((d) => (
-                  <option key={d.id} value={d.name}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Notification Bell */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                setNotifDrawerOpen((o) => !o);
-                markAllRead();
-              }}
-              className="relative p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition"
-              title="Status Notifications"
+        {activeFilter === 'map' && (
+          <div className="flex items-center gap-1.5 bg-[#faf7f2] border border-[#e6dfd3] rounded-xl px-3 py-2 w-full sm:w-auto ml-auto">
+            <Filter className="w-3.5 h-3.5 text-[#666057] shrink-0" />
+            <select
+              value={selectedDistrict}
+              onChange={(e) => setSelectedDistrict(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-[#1a1917] focus:outline-none w-full sm:w-auto"
             >
-              <Bell className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-bold rounded-full bg-red-600 text-white text-center leading-none">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            {notifDrawerOpen && (
-              <div className="fixed inset-x-3 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900">
-                    Mobile &amp; Status Alerts
-                  </span>
-                  <button
-                    onClick={() => setNotifDrawerOpen(false)}
-                    className="text-xs text-slate-500 hover:text-slate-800"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                  {notifications.length === 0 ? (
-                    <div className="p-5 text-center text-xs text-slate-500">
-                      No alerts yet. You will get notified automatically when a report is assigned or solved.
-                    </div>
-                  ) : (
-                    notifications.map((n) => (
-                      <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900">{n.title}</span>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                              STATUS_BADGE[n.status] || 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {n.status || 'Update'}
-                          </span>
-                        </div>
-                        <p className="text-slate-600 leading-relaxed">{n.body}</p>
-                        <p className="text-[10px] text-slate-400">{formatDateTime(n.time)}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
+              <option value="All">All Tamil Nadu</option>
+              {districts.map((d) => (
+                <option key={d.id} value={d.name}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
           </div>
-
-          <button
-            onClick={() => loadData()}
-            className="p-2.5 rounded-xl bg-[#faf7f2] hover:bg-[#f1ece2] border border-[#e6dfd3] text-[#4b3425]"
-            title="Refresh"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
+        )}
       </div>
 
       <PeriodFilterBar

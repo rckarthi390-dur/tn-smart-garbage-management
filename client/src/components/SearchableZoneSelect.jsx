@@ -63,18 +63,18 @@ export default function SearchableZoneSelect({
 
   const buttonStyles =
     variant === 'orange-pill'
-      ? 'bg-[#fbf4ee] border-[#e4ccb9] text-[#4b3425] px-3 py-2 rounded-xl text-xs font-semibold max-w-[260px]'
+      ? 'w-full sm:w-auto sm:max-w-[280px] bg-[#fbf4ee] border-[#e4ccb9] text-[#4b3425] px-3 py-2 rounded-xl text-xs font-semibold'
       : variant === 'amber-pill'
-      ? 'bg-[#faf6ee] border-[#e6d7be] text-[#4b3425] px-3 py-1.5 rounded-xl text-xs font-semibold max-w-[240px]'
+      ? 'w-full sm:w-auto sm:max-w-[260px] bg-[#faf6ee] border-[#e6d7be] text-[#4b3425] px-3 py-2 rounded-xl text-xs font-semibold'
       : 'w-full px-3 py-2 rounded-xl border-[#d9d1c3] bg-white text-sm font-medium text-[#1a1917]';
 
   const dropdownAlign =
     variant === 'form'
       ? 'left-0 right-0 w-full'
-      : 'left-0 sm:left-auto sm:right-0 w-[min(92vw,340px)]';
+      : 'left-0 w-[min(92vw,340px)]';
 
   return (
-    <div ref={wrapperRef} className={`relative ${variant === 'form' ? 'w-full' : 'max-w-full'}`}>
+    <div ref={wrapperRef} className={`relative ${variant === 'form' ? 'w-full' : 'w-full sm:w-auto max-w-full'}`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
