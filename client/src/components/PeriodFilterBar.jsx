@@ -19,7 +19,7 @@ export default function PeriodFilterBar({
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4b3425] pr-1">
           <Calendar className="w-3.5 h-3.5 text-[#c85a32]" />
-          <span>Period:</span>
+          <span>Year:</span>
         </span>
 
         <select

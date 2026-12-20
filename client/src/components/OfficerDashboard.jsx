@@ -1590,7 +1590,7 @@ export default function OfficerDashboard({ user }) {
               ))}
             </div>
             <span className="text-[11px] font-medium text-[#666057]">
-              Showing {filteredActiveReports.length} report(s) for selected period
+              Showing {filteredActiveReports.length} report(s) for selected year &amp; month
             </span>
           </div>
 
