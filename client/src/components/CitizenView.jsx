@@ -212,8 +212,8 @@ export default function CitizenView({ user }) {
   );
 
   const loadData = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent && myReports.length === 0) setLoading(true);
+    async ({ silent = false, force = false } = {}) => {
+      if (force || (!silent && myReports.length === 0)) setLoading(true);
       try {
         const guestToken = getGuestToken();
         const distQuery =
@@ -227,7 +227,7 @@ export default function CitizenView({ user }) {
         setMyReports(mine);
         setDistricts(dists);
         detectStatusUpdates(mine);
-        if (!silent) setLoading(false);
+        if (!silent && !force) setLoading(false);
 
         const prevCache = readSessionCache(citizenCacheKey, {});
         writeSessionCache(citizenCacheKey, {
@@ -236,8 +236,8 @@ export default function CitizenView({ user }) {
           publicReports: prevCache.publicReports || [],
         });
 
-        if (activeFilter === 'map' || !silent) {
-          apiFetch(`/api/reports?scope=public${distQuery}`)
+        if (activeFilter === 'map' || !silent || force) {
+          const pubPromise = apiFetch(`/api/reports?scope=public${distQuery}`)
             .then((pubRes) => {
               const pubs = pubRes.reports || [];
               setPublicReports(pubs);
@@ -248,6 +248,7 @@ export default function CitizenView({ user }) {
               });
             })
             .catch(() => {});
+          if (force) await pubPromise;
         }
       } catch (err) {
         console.error(err);
@@ -440,8 +441,10 @@ export default function CitizenView({ user }) {
             </div>
 
             <button
-              onClick={() => loadData()}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-xs font-semibold transition"
+              type="button"
+              disabled={loading}
+              onClick={() => loadData({ force: true })}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-70 text-white border border-white/20 text-xs font-semibold transition cursor-pointer"
               title="Refresh"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

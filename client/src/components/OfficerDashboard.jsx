@@ -262,8 +262,9 @@ export default function OfficerDashboard({ user }) {
     } catch {}
   }
 
-  async function loadAll() {
-    if (reports.length === 0) setLoading(true);
+  async function loadAll(opts = {}) {
+    const force = Boolean(opts && opts.force === true);
+    if (force || reports.length === 0) setLoading(true);
     try {
       const distQuery = selectedDistrict !== 'All' ? `&district=${encodeURIComponent(selectedDistrict)}` : '';
       const statusQuery = statusFilter !== 'All' ? `&status=${encodeURIComponent(statusFilter)}` : '';
@@ -306,7 +307,7 @@ export default function OfficerDashboard({ user }) {
       const pReports = apiFetch(`/api/reports?x=1${distQuery}${statusQuery}${eoZoneQuery}`).then((repRes) => {
         const list = repRes.reports || [];
         setReports(list);
-        setLoading(false);
+        if (!force) setLoading(false);
         return list;
       });
       const pWorkers = apiFetch(
@@ -364,6 +365,9 @@ export default function OfficerDashboard({ user }) {
           .catch(() => {});
       }
 
+      if (force) {
+        loadNotifications({ silent: true });
+      }
       const [, zoneRes, list, wrkList, anaRes] = await Promise.all([
         pDist,
         pZones,
@@ -1263,8 +1267,10 @@ export default function OfficerDashboard({ user }) {
             </div>
 
             <button
-              onClick={loadAll}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white text-xs font-semibold shadow-sm transition"
+              type="button"
+              disabled={loading}
+              onClick={() => loadAll({ force: true })}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] disabled:opacity-70 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
               title="Refresh"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

@@ -153,8 +153,9 @@ export default function WorkerView({ user }) {
     } catch {}
   }
 
-  async function loadTasks() {
-    if (reports.length === 0) setLoading(true);
+  async function loadTasks(opts = {}) {
+    const force = Boolean(opts && opts.force === true);
+    if (force || reports.length === 0) setLoading(true);
     try {
       const effectiveZone =
         isDindigulWorker && selectedZoneId !== '__assigned__'
@@ -177,10 +178,13 @@ export default function WorkerView({ user }) {
           .catch(() => {});
       }
 
+      if (force) {
+        loadNotifications({ silent: true });
+      }
       const [repRes, zoneRes] = await Promise.all([
         apiFetch(repQuery).then((res) => {
           setReports(res.reports || []);
-          setLoading(false);
+          if (!force) setLoading(false);
           return res;
         }),
         cachedGetOnce(zoneQuery).then((zRes) => {
@@ -469,8 +473,10 @@ export default function WorkerView({ user }) {
             </div>
 
             <button
-              onClick={loadTasks}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] text-white text-xs font-semibold shadow-sm transition"
+              type="button"
+              disabled={loading}
+              onClick={() => loadTasks({ force: true })}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-[#4b3425] hover:bg-[#3a271b] disabled:opacity-70 text-white text-xs font-semibold shadow-sm transition cursor-pointer"
               title="Refresh tasks"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
